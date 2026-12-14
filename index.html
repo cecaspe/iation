@@ -36,6 +36,7 @@ code{overflow-wrap:anywhere;font-size:14px}
 #shots a img{height:90px;border-radius:6px;display:block}
 label{display:flex;gap:8px;align-items:center;min-height:44px}
 input[type=checkbox]{width:20px;height:20px}
+#tu,#tp{font:inherit;font-size:16px;min-height:44px;padding:0 12px;border-radius:8px;border:1px solid #8886;background:var(--bg);color:var(--ink);flex:1 1 180px}
 .status{font-weight:600}
 </style>
 </head>
@@ -73,6 +74,17 @@ input[type=checkbox]{width:20px;height:20px}
     </div>
   </div>
   <div class="panel">
+    <h2>Si no conecta fuera de casa</h2>
+    <p>Algunas redes, sobre todo los datos móviles, bloquean la conexión directa. Para saltarlo hace falta un servidor de retransmisión gratuito:</p>
+    <ol>
+      <li>Crea una cuenta gratis en <a href="https://dashboard.metered.ca/signup?tool=turnserver" target="_blank" rel="noopener">metered.ca</a> (20 GB al mes gratis).</li>
+      <li>En su panel, entra en <b>TURN Server</b> → <b>Credentials</b>, y copia el <b>Username</b> y la <b>Password</b>.</li>
+      <li>Pégalos aquí, pulsa «Guardar» y vuelve a escanear el QR con el móvil.</li>
+    </ol>
+    <div class="bar"><input id="tu" placeholder="Username" autocomplete="off" aria-label="Usuario TURN"><input id="tp" placeholder="Password" autocomplete="off" aria-label="Contraseña TURN"><button id="tsave" class="main">Guardar</button></div>
+    <p class="status" id="tstate"></p>
+  </div>
+  <div class="panel">
     <h2>Para que funcione todo el día</h2>
     <p>Deja esta pestaña abierta y el ordenador enchufado. Desactiva la suspensión del ordenador en su configuración de energía. La pantalla puede apagarse, pero el ordenador no debe dormirse.</p>
   </div>
@@ -100,11 +112,12 @@ input[type=checkbox]{width:20px;height:20px}
 {
 const $=id=>document.getElementById(id);
 const PREFIX='iation-cam-';
-const CFG={config:{iceServers:[
-  {urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:global.stun.twilio.com:3478'},
-  /* Retransmisión pública y gratuita (Open Relay Project) para redes que no permiten conexión directa */
-  {urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turn:openrelay.metered.ca:443?transport=tcp'],username:'openrelayproject',credential:'openrelayproject'}
-]}};
+const STUN=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:stun.relay.metered.ca:80'}];
+/* Servidor de retransmisión (TURN) de Metered: cuenta gratuita, usuario y contraseña propios */
+const relay=t=>t&&t.u&&t.p?[{urls:['turn:standard.relay.metered.ca:80','turn:standard.relay.metered.ca:80?transport=tcp','turn:standard.relay.metered.ca:443','turns:standard.relay.metered.ca:443?transport=tcp'],username:t.u,credential:t.p}]:[];
+const cfg=t=>({config:{iceServers:[...STUN,...relay(t)]}});
+const enc=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const dec=x=>{try{return JSON.parse(decodeURIComponent(escape(atob(x.replace(/-/g,'+').replace(/_/g,'/')))))}catch(e){return null}};
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 const newCode=()=>{const a='abcdefghijkmnpqrstuvwxyz23456789';return [...crypto.getRandomValues(new Uint8Array(16))].map(x=>a[x%a.length]).join('')};
 const base=()=>location.origin+location.pathname;
@@ -113,7 +126,7 @@ const base=()=>location.origin+location.pathname;
 function show(id){for(const s of ['home','cam','view'])$(s).classList.toggle('hidden',s!==id)}
 function route(){
   const h=location.hash.slice(1);
-  if(h.startsWith('ver-')){const c=h.slice(4).replace(/[^a-z0-9]/g,'');store.set('iation-view',c);show('view');startView(c)}
+  if(h.startsWith('ver-')){const c=h.slice(4);store.set('iation-view',c);show('view');startView(c)}
   else if(h==='camara'){show('cam');renderShare()}
   else{stopView();show('home')}
 }
@@ -126,11 +139,14 @@ addEventListener('hashchange',route);
 let camCode=store.get('iation-code');
 if(!camCode){camCode=newCode();store.set('iation-code',camCode)}
 let stream=null,peer=null,wake=null;const viewers=new Set();
-function viewLink(){return base()+'#ver-'+camCode}
+let camTurn=null;try{camTurn=JSON.parse(store.get('iation-turn')||'null')}catch(e){}
+function viewLink(){return base()+'#ver-'+camCode+(camTurn?'~'+enc(camTurn):'')}
+function fillTurn(){$('tu').value=camTurn?.u||'';$('tp').value=camTurn?.p||'';$('tstate').textContent=camTurn?'Retransmisión activada.':'Sin retransmisión: puede no conectar con datos móviles.'}
+$('tsave').onclick=()=>{const u=$('tu').value.trim(),pw=$('tp').value.trim();camTurn=u&&pw?{u,p:pw}:null;camTurn?store.set('iation-turn',JSON.stringify(camTurn)):store.set('iation-turn','');fillTurn();renderShare();if(stream)startCam();$('tstate').textContent+=' Vuelve a escanear el QR o abrir el enlace nuevo en el móvil.'};
 function renderShare(){
   $('link').textContent=viewLink();
   try{const q=qrcode(0,'M');q.addData(viewLink());q.make();$('qr').innerHTML=q.createSvgTag({cellSize:4,margin:2,scalable:true})}catch(e){$('qr').textContent=''}
-  listDevices();
+  listDevices();fillTurn();
 }
 async function listDevices(){
   try{
@@ -160,7 +176,7 @@ async function startCam(){
 function openPeer(){
   if(typeof Peer==='undefined'){cstatus('No se pudo cargar la conexión. Revisa internet y recarga la página.');return}
   cstatus('Conectando…');
-  peer=new Peer(PREFIX+camCode,CFG);
+  peer=new Peer(PREFIX+camCode,cfg(camTurn));
   const p=peer;
   p.on('open',updateCount);
   p.on('connection',conn=>{
@@ -198,14 +214,14 @@ $('renew').onclick=()=>{camCode=newCode();store.set('iation-code',camCode);rende
 document.addEventListener('visibilitychange',async()=>{if(stream&&document.visibilityState==='visible'&&!wake){try{wake=await navigator.wakeLock?.request('screen')}catch(e){}}});
 
 /* ---------- viewer ---------- */
-let vpeer=null,vcode=null,timer=null,watch=null;
+let vpeer=null,vcode=null,vfull=null,vturn=null,timer=null,watch=null;
 function vstatus(t){$('vstatus').textContent=t}
 function vmsg(t){$('vmsg').style.display=t?'grid':'none';$('vmsg').textContent=t||''}
-function startView(code){
-  stopView();vcode=code;$('askcode').classList.add('hidden');
+function startView(full){
+  stopView();vfull=full;const [code,t]=full.split('~');vcode=code.replace(/[^a-z0-9]/g,'');vturn=t?dec(t):null;$('askcode').classList.add('hidden');
   if(typeof Peer==='undefined'){vmsg('No se pudo cargar la conexión. Revisa internet y recarga.');return}
   vmsg('Paso 1 de 3: conectando con el servidor…');
-  const p=vpeer=new Peer(CFG);
+  const p=vpeer=new Peer(cfg(vturn));
   watch=setTimeout(()=>{if(vpeer===p&&!$('vv').srcObject)stuck()},30000);
   p.on('open',()=>{vmsg('Paso 2 de 3: buscando la cámara…');dial(p)});
   p.on('call',call=>{
@@ -228,7 +244,7 @@ function dial(p){
   if(pc)pc.addEventListener('iceconnectionstatechange',()=>{
     const st=pc.iceConnectionState;
     if(st==='checking')vmsg('Paso 3 de 3: cámara encontrada, abriendo conexión…');
-    if(st==='failed')retry('La red no deja conectar con la cámara. Reintentando…');
+    if(st==='failed')retry(vturn?'La red no deja conectar con la cámara. Reintentando…':'La red no deja conectar. Activa la retransmisión en el ordenador (sección «Si no conecta fuera de casa»). Reintentando…');
   });
   conn.on('close',()=>retry('La cámara se ha desconectado. Reintentando…'));
 }
@@ -240,10 +256,10 @@ function retry(text){
   if(!vcode||timer)return;
   clearTimeout(watch);
   vmsg(text);
-  timer=setTimeout(()=>{timer=null;if(vcode)startView(vcode)},5000);
+  timer=setTimeout(()=>{timer=null;if(vfull)startView(vfull)},5000);
 }
-function stopView(){clearTimeout(timer);clearTimeout(watch);timer=null;vcode=null;if(vpeer){vpeer.destroy();vpeer=null}$('vv').srcObject=null}
-$('retry').onclick=()=>{const c=vcode||store.get('iation-view');if(c)startView(c)};
+function stopView(){clearTimeout(timer);clearTimeout(watch);timer=null;vcode=null;vfull=null;if(vpeer){vpeer.destroy();vpeer=null}$('vv').srcObject=null}
+$('retry').onclick=()=>{const c=vfull||store.get('iation-view');if(c)startView(c)};
 $('sound').onclick=()=>{const v=$('vv');v.muted=!v.muted;v.play().catch(()=>{});$('sound').textContent=v.muted?'Activar sonido':'Silenciar'};
 $('full').onclick=()=>{const s=$('vv').parentElement;(s.requestFullscreen||s.webkitRequestFullscreen||(()=>$('vv').webkitEnterFullscreen?.())).call(s)};
 $('snap').onclick=()=>{
