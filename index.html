@@ -36,6 +36,11 @@ code{overflow-wrap:anywhere;font-size:14px}
 #shots a img{height:90px;border-radius:6px;display:block}
 label{display:flex;gap:8px;align-items:center;min-height:44px}
 input[type=checkbox]{width:20px;height:20px}
+.rec{left:auto;right:10px;background:#111}
+input[type=range]{width:100%;accent-color:var(--ac);min-height:44px}
+.meter{position:relative;height:10px;background:#8883;border-radius:5px;overflow:hidden}
+.meter span{display:block;height:100%;width:0;background:var(--ac);transition:width .2s}
+.meter i{position:absolute;top:0;bottom:0;width:2px;background:var(--red)}
 #tu,#tp{font:inherit;font-size:16px;min-height:44px;padding:0 12px;border-radius:8px;border:1px solid #8886;background:var(--bg);color:var(--ink);flex:1 1 180px}
 .status{font-weight:600}
 </style>
@@ -52,7 +57,7 @@ input[type=checkbox]{width:20px;height:20px}
 </main>
 
 <main id="cam" class="hidden">
-  <div class="stage"><video id="cv" autoplay playsinline muted></video><span id="live" class="live hidden">EN EMISIÓN</span><div id="cmsg" class="msg">Pulsa «Empezar a emitir» y permite el acceso a la cámara.</div></div>
+  <div class="stage"><video id="cv" autoplay playsinline muted></video><span id="live" class="live hidden">EN EMISIÓN</span><span id="recdot" class="live rec hidden">● GRABANDO</span><div id="cmsg" class="msg">Pulsa «Empezar a emitir» y permite el acceso a la cámara.</div></div>
   <div class="bar">
     <button id="start" class="main">Empezar a emitir</button>
     <button id="stop">Parar</button>
@@ -72,6 +77,20 @@ input[type=checkbox]{width:20px;height:20px}
         <p><small>Cualquiera que tenga este enlace puede ver la cámara. No lo compartas. «Cambiar código» deja sin acceso los enlaces antiguos.</small></p>
       </div>
     </div>
+  </div>
+  <div class="panel">
+    <h2>Grabar cuando haya movimiento</h2>
+    <p>Cuando la cámara detecta movimiento, graba un vídeo y lo guarda en la carpeta que elijas. Si eliges una carpeta de Google Drive en el ordenador, los vídeos te aparecerán en la app de Drive del móvil. Necesita Chrome o Edge en el ordenador.</p>
+    <div class="bar">
+      <button id="folder">Elegir carpeta</button>
+      <label><input type="checkbox" id="rec"> Grabar al detectar movimiento</label>
+    </div>
+    <p id="fname">Ninguna carpeta elegida.</p>
+    <label for="sens">Sensibilidad: <b id="sensv"></b></label>
+    <input type="range" id="sens" min="1" max="10" step="1" value="6">
+    <small>Movimiento ahora. Graba cuando la barra pasa la raya roja: si graba sin motivo, baja la sensibilidad; si no graba al perro, súbela.</small>
+    <div class="meter" aria-hidden="true"><span id="lvl"></span><i id="thr"></i></div>
+    <p class="status" id="rstate">Grabación por movimiento desactivada.</p>
   </div>
   <div class="panel">
     <h2>Si no conecta fuera de casa</h2>
@@ -163,15 +182,17 @@ function updateCount(){
 }
 async function startCam(){
   stopCam(true);
+  if($('rec').checked)await ensureFolder(true);
   if(!navigator.mediaDevices?.getUserMedia){$('cmsg').textContent='Este navegador no permite usar la cámara.';return}
   try{
     const d=$('dev').value;
-    stream=await navigator.mediaDevices.getUserMedia({video:d?{deviceId:{exact:d}}:{width:{ideal:1280},height:{ideal:720}},audio:$('aud').checked});
+    stream=await navigator.mediaDevices.getUserMedia({video:d?{deviceId:{exact:d}}:{width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}},audio:$('aud').checked});
   }catch(e){$('cmsg').style.display='grid';$('cmsg').textContent='No se pudo usar la cámara: '+(e.name==='NotAllowedError'?'permiso denegado.':e.name==='NotFoundError'?'no hay ninguna cámara.':e.message);return}
   $('cv').srcObject=stream;$('cmsg').style.display='none';$('live').classList.remove('hidden');
   listDevices();
   try{wake=await navigator.wakeLock?.request('screen')}catch(e){}
   openPeer();
+  motionStart();
 }
 function openPeer(){
   if(typeof Peer==='undefined'){cstatus('No se pudo cargar la conexión. Revisa internet y recarga la página.');return}
@@ -198,6 +219,7 @@ function openPeer(){
   });
 }
 function stopCam(quiet){
+  motionStop();
   if(peer){peer.destroy();peer=null}
   viewers.clear();
   if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
@@ -212,6 +234,93 @@ $('aud').onchange=()=>{if(stream)startCam()};
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(viewLink());$('copy').textContent='Copiado'}catch(e){$('copy').textContent='Cópialo a mano'}setTimeout(()=>$('copy').textContent='Copiar enlace',2000)};
 $('renew').onclick=()=>{camCode=newCode();store.set('iation-code',camCode);renderShare();if(stream)startCam()};
 document.addEventListener('visibilitychange',async()=>{if(stream&&document.visibilityState==='visible'&&!wake){try{wake=await navigator.wakeLock?.request('screen')}catch(e){}}});
+
+/* ---------- grabación por movimiento ---------- */
+const idb=(mode,fn)=>new Promise((ok,ko)=>{try{const r=indexedDB.open('iation',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>{const tx=r.result.transaction('kv',mode);const q=fn(tx.objectStore('kv'));tx.oncomplete=()=>ok(q&&q.result);tx.onerror=()=>ko(tx.error)};r.onerror=()=>ko(r.error)}catch(e){ko(e)}});
+let dir=null,dirOk=false,mtimer=null,prev=null,hits=0,lastMove=0,rec=null,recFile=null,recStart=0,saved=0,chain=Promise.resolve();
+const mc=document.createElement('canvas');mc.width=160;mc.height=90;const mx=mc.getContext('2d',{willReadFrequently:true});
+const QUIET_MS=10000,MAX_MS=5*60*1000;
+const sensVal=()=>+$('sens').value;
+const threshold=()=>[0,.08,.05,.035,.025,.017,.012,.008,.005,.003,.0015][sensVal()];
+function rstate(t){$('rstate').textContent=t}
+$('sensv').textContent=store.get('iation-sens')||'6';$('sens').value=$('sensv').textContent;
+$('sens').oninput=()=>{$('sensv').textContent=$('sens').value;store.set('iation-sens',$('sens').value);$('thr').style.left=Math.min(100,threshold()*1000)+'%'};
+$('thr').style.left=Math.min(100,threshold()*1000)+'%';
+$('rec').checked=store.get('iation-rec')==='1';
+$('rec').onchange=async()=>{store.set('iation-rec',$('rec').checked?'1':'0');if($('rec').checked&&!dirOk)await pickFolder();idleState()};
+function idleState(){
+  if(!$('rec').checked)return rstate('Grabación por movimiento desactivada.');
+  if(!window.showDirectoryPicker)return rstate('Este navegador no puede guardar vídeos en una carpeta. Abre iation con Chrome o Edge en el ordenador.');
+  if(!dirOk)return rstate('Elige una carpeta para guardar los vídeos.');
+  if(!stream)return rstate('Listo. Empezará a vigilar cuando pulses «Empezar a emitir».');
+  if(!rec)rstate('Vigilando. Sin movimiento.'+(saved?` Vídeos guardados en esta sesión: ${saved}.`:''));
+}
+async function pickFolder(){
+  if(!window.showDirectoryPicker){idleState();return}
+  try{dir=await showDirectoryPicker({id:'iation',mode:'readwrite'});dirOk=true;await idb('readwrite',st=>st.put(dir,'dir'));$('fname').textContent='Carpeta: '+dir.name}
+  catch(e){if(e.name!=='AbortError')rstate('No se pudo usar esa carpeta: '+e.message)}
+  idleState();
+}
+$('folder').onclick=pickFolder;
+async function ensureFolder(ask){
+  if(!dir){try{dir=await idb('readonly',st=>st.get('dir'))}catch(e){}}
+  if(!dir){dirOk=false;$('fname').textContent='Ninguna carpeta elegida.';return idleState()}
+  $('fname').textContent='Carpeta: '+dir.name;
+  let st='granted';
+  try{st=await dir.queryPermission?.({mode:'readwrite'})??'granted';if(st!=='granted'&&ask)st=await dir.requestPermission({mode:'readwrite'})}catch(e){st='denied'}
+  dirOk=st==='granted';
+  if(!dirOk)$('fname').textContent='Carpeta: '+dir.name+' (pulsa «Empezar a emitir» o «Elegir carpeta» para dar permiso otra vez)';
+  idleState();
+}
+function motionStart(){motionStop();prev=null;hits=0;mtimer=setInterval(tick,250);idleState()}
+function motionStop(){clearInterval(mtimer);mtimer=null;prev=null;stopRec();$('lvl').style.width='0'}
+function tick(){
+  const v=$('cv');if(!stream||!v.videoWidth)return;
+  mx.drawImage(v,0,0,160,90);
+  const d=mx.getImageData(0,0,160,90).data,n=160*90,g=new Uint8Array(n);let sum=0;
+  for(let i=0;i<n;i++){const y=(d[i*4]*77+d[i*4+1]*150+d[i*4+2]*29)>>8;g[i]=y;sum+=y}
+  if(prev){
+    let psum=0;for(let i=0;i<n;i++)psum+=prev[i];
+    const shift=(sum-psum)/n;let changed=0;
+    for(let i=0;i<n;i++)if(Math.abs(g[i]-prev[i]-shift)>14)changed++;
+    const frac=changed/n;
+    $('lvl').style.width=Math.min(100,frac*1000)+'%';
+    const moving=frac>threshold()&&Math.abs(shift)<40;
+    hits=moving?hits+1:0;
+    const now=Date.now();
+    if(hits>=2)lastMove=now;
+    if($('rec').checked&&dirOk){
+      if(!rec&&hits>=2)startRec();
+      else if(rec&&(now-lastMove>QUIET_MS))stopRec();
+      else if(rec&&now-recStart>MAX_MS){stopRec();if(hits>=1)startRec()}
+    }else if(rec)stopRec();
+  }
+  prev=g;
+}
+function pickType(){for(const t of['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4;codecs=avc1,opus','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'])if(MediaRecorder.isTypeSupported(t))return t;return''}
+const pad=n=>String(n).padStart(2,'0');
+function stamp(d){return`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}_${pad(d.getHours())}-${pad(d.getMinutes())}-${pad(d.getSeconds())}`}
+async function startRec(){
+  if(rec||!stream||!dir)return;
+  const type=pickType();
+  const name='iation_'+stamp(new Date())+(type.includes('mp4')?'.mp4':'.webm');
+  let r;
+  try{r=new MediaRecorder(stream,{mimeType:type||undefined,videoBitsPerSecond:8000000,audioBitsPerSecond:128000})}catch(e){rstate('No se pudo grabar: '+e.message);return}
+  rec=r;recStart=Date.now();lastMove=recStart;
+  $('recdot').classList.remove('hidden');rstate('Movimiento detectado. Grabando '+name+'…');
+  let w=null;
+  const opened=(async()=>{const fh=await dir.getFileHandle(name,{create:true});w=await fh.createWritable();return w})();
+  opened.catch(e=>{rstate('No se pudo escribir en la carpeta: '+e.message);dirOk=false;stopRec()});
+  r.ondataavailable=e=>{if(e.data.size)chain=chain.then(()=>opened).then(w=>w.write(e.data)).catch(()=>{})};
+  r.onstop=()=>{chain=chain.then(()=>opened).then(w=>w.close()).then(()=>{saved++;idleState();if(!rec)rstate(`Guardado ${name}. Vídeos guardados en esta sesión: ${saved}.`)}).catch(e=>rstate('Error al guardar '+name+': '+e.message))};
+  r.start(1000);
+}
+function stopRec(){
+  if(!rec)return;
+  const r=rec;rec=null;$('recdot').classList.add('hidden');
+  try{if(r.state!=='inactive')r.stop()}catch(e){}
+}
+ensureFolder(false);
 
 /* ---------- viewer ---------- */
 let vpeer=null,vcode=null,vfull=null,vturn=null,timer=null,watch=null;
