@@ -59,6 +59,7 @@ input[type=checkbox]{width:20px;height:20px}
     <label><input type="checkbox" id="aud" checked> Enviar sonido</label>
   </div>
   <p class="status" id="cstatus">Sin emitir.</p>
+  <p id="cnote"></p>
   <div class="panel">
     <h2>Abre esto en tu móvil</h2>
     <div class="share">
@@ -99,7 +100,11 @@ input[type=checkbox]{width:20px;height:20px}
 {
 const $=id=>document.getElementById(id);
 const PREFIX='iation-cam-';
-const CFG={config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:global.stun.twilio.com:3478'}]}};
+const CFG={config:{iceServers:[
+  {urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:global.stun.twilio.com:3478'},
+  /* Retransmisión pública y gratuita (Open Relay Project) para redes que no permiten conexión directa */
+  {urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turn:openrelay.metered.ca:443?transport=tcp'],username:'openrelayproject',credential:'openrelayproject'}
+]}};
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 const newCode=()=>{const a='abcdefghijkmnpqrstuvwxyz23456789';return [...crypto.getRandomValues(new Uint8Array(16))].map(x=>a[x%a.length]).join('')};
 const base=()=>location.origin+location.pathname;
@@ -159,7 +164,9 @@ function openPeer(){
   const p=peer;
   p.on('open',updateCount);
   p.on('connection',conn=>{
-    conn.on('open',()=>{
+    cstatus('Alguien está intentando conectar…');
+    const t=setTimeout(()=>{if(!conn.open){updateCount();$('cnote').textContent='Un móvil intentó conectar pero la red no dejó abrir la conexión. Prueba con el móvil en otra red.'}},25000);
+    conn.on('open',()=>{clearTimeout(t);$('cnote').textContent='';
       if(!stream)return conn.close();
       const call=p.call(conn.peer,stream);
       viewers.add(conn.peer);updateCount();
@@ -191,38 +198,51 @@ $('renew').onclick=()=>{camCode=newCode();store.set('iation-code',camCode);rende
 document.addEventListener('visibilitychange',async()=>{if(stream&&document.visibilityState==='visible'&&!wake){try{wake=await navigator.wakeLock?.request('screen')}catch(e){}}});
 
 /* ---------- viewer ---------- */
-let vpeer=null,vcode=null,timer=null,lastStream=null;
+let vpeer=null,vcode=null,timer=null,watch=null;
 function vstatus(t){$('vstatus').textContent=t}
 function vmsg(t){$('vmsg').style.display=t?'grid':'none';$('vmsg').textContent=t||''}
 function startView(code){
   stopView();vcode=code;$('askcode').classList.add('hidden');
   if(typeof Peer==='undefined'){vmsg('No se pudo cargar la conexión. Revisa internet y recarga.');return}
-  vmsg('Conectando con la cámara…');vstatus('');
+  vmsg('Paso 1 de 3: conectando con el servidor…');
   const p=vpeer=new Peer(CFG);
-  p.on('open',()=>dial(p));
+  watch=setTimeout(()=>{if(vpeer===p&&!$('vv').srcObject)stuck()},30000);
+  p.on('open',()=>{vmsg('Paso 2 de 3: buscando la cámara…');dial(p)});
   p.on('call',call=>{
     call.answer();
-    call.on('stream',s=>{lastStream=s;$('vv').srcObject=s;vmsg('');vstatus('En directo.')});
+    vmsg('Paso 3 de 3: recibiendo vídeo…');
+    call.on('stream',s=>{clearTimeout(watch);$('vv').srcObject=s;vmsg('');vstatus('En directo.');$('vv').play().catch(()=>{})});
     call.on('close',()=>retry('La cámara se ha desconectado. Reintentando…'));
     const pc=call.peerConnection;
-    if(pc)pc.addEventListener('iceconnectionstatechange',()=>{if(['failed','disconnected'].includes(pc.iceConnectionState))retry('Se ha cortado la conexión. Reintentando…');if(pc.iceConnectionState==='failed')vstatus('No se pudo conectar. Algunas redes móviles bloquean la conexión directa: prueba con wifi.')});
+    if(pc)pc.addEventListener('iceconnectionstatechange',()=>{const st=pc.iceConnectionState;if(st==='failed')retry('No se pudo abrir la conexión. Reintentando…');else if(st==='disconnected')setTimeout(()=>{if(pc.iceConnectionState==='disconnected')retry('Se ha cortado la conexión. Reintentando…')},5000)});
   });
   p.on('error',e=>{
-    if(e.type==='peer-unavailable')retry('La cámara no está emitiendo. Enciende la emisión en el ordenador. Reintentando…');
-    else retry('Problema de conexión. Reintentando…');
+    if(e.type==='peer-unavailable')retry('La cámara no está emitiendo. En el ordenador, abre iation y pulsa «Empezar a emitir». Reintentando…');
+    else retry('Problema de conexión ('+e.type+'). Reintentando…');
   });
   p.on('disconnected',()=>{setTimeout(()=>{if(vpeer===p&&!p.destroyed)p.reconnect()},3000)});
 }
 function dial(p){
   const conn=p.connect(PREFIX+vcode,{reliable:true});
+  const pc=conn.peerConnection;
+  if(pc)pc.addEventListener('iceconnectionstatechange',()=>{
+    const st=pc.iceConnectionState;
+    if(st==='checking')vmsg('Paso 3 de 3: cámara encontrada, abriendo conexión…');
+    if(st==='failed')retry('La red no deja conectar con la cámara. Reintentando…');
+  });
   conn.on('close',()=>retry('La cámara se ha desconectado. Reintentando…'));
+}
+function stuck(){
+  vstatus('Lleva demasiado tiempo. '+$('vmsg').textContent.replace('…','.'));
+  retry('Reintentando…');
 }
 function retry(text){
   if(!vcode||timer)return;
+  clearTimeout(watch);
   vmsg(text);
   timer=setTimeout(()=>{timer=null;if(vcode)startView(vcode)},5000);
 }
-function stopView(){clearTimeout(timer);timer=null;vcode=null;if(vpeer){vpeer.destroy();vpeer=null}$('vv').srcObject=null}
+function stopView(){clearTimeout(timer);clearTimeout(watch);timer=null;vcode=null;if(vpeer){vpeer.destroy();vpeer=null}$('vv').srcObject=null}
 $('retry').onclick=()=>{const c=vcode||store.get('iation-view');if(c)startView(c)};
 $('sound').onclick=()=>{const v=$('vv');v.muted=!v.muted;v.play().catch(()=>{});$('sound').textContent=v.muted?'Activar sonido':'Silenciar'};
 $('full').onclick=()=>{const s=$('vv').parentElement;(s.requestFullscreen||s.webkitRequestFullscreen||(()=>$('vv').webkitEnterFullscreen?.())).call(s)};
