@@ -5,68 +5,235 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>iation</title>
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#111);--ink:light-dark(#121212,#eee);--ac:#00463c}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;padding:16px}
-main{width:min(960px,100%);display:grid;gap:12px}
-h1{margin:0;font-size:32px;line-height:1.05}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111);--ink:light-dark(#121212,#eee);--soft:light-dark(#f1f4f2,#1c1f1e);--ac:#00463c;--red:#e3120b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+header{background:var(--ac);color:#fff;padding:20px 16px}
+header div{max-width:960px;margin:0 auto;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{margin:0;font-size:32px;line-height:1.05;flex:1}
+header a{color:#fff}
+main{max-width:960px;margin:0 auto;padding:16px;display:grid;gap:14px}
+.hidden{display:none!important}
 .stage{position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:16/9}
 video{width:100%;height:100%;object-fit:contain;display:block}
-video.mirror{transform:scaleX(-1)}
-#msg{position:absolute;inset:0;display:grid;place-items:center;color:#fff;text-align:center;padding:24px}
+.msg{position:absolute;inset:0;display:grid;place-items:center;color:#fff;text-align:center;padding:24px}
+.live{position:absolute;top:10px;left:10px;background:var(--red);color:#fff;font-weight:700;font-size:14px;padding:4px 10px;border-radius:6px}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 button,select{font:inherit;font-size:16px;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid #8886;background:var(--bg);color:var(--ink);cursor:pointer}
 button.main{background:var(--ac);color:#fff;border-color:var(--ac)}
+button.big{min-height:120px;font-size:20px;text-align:left;padding:20px;display:block;width:100%}
+button.big small{display:block;font-size:15px;opacity:.85;margin-top:4px}
 button:focus-visible,select:focus-visible{outline:3px solid #ff6f59;outline-offset:2px}
+.choices{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
+.panel{background:var(--soft);border-radius:12px;padding:16px;display:grid;gap:10px}
+.panel h2{margin:0;font-size:20px}
+.share{display:grid;gap:16px;grid-template-columns:auto minmax(0,1fr);align-items:center}
+@media(max-width:560px){.share{grid-template-columns:1fr}}
+#qr{background:#fff;padding:8px;border-radius:8px;width:180px}
+#qr svg{display:block;width:100%;height:auto}
+code{overflow-wrap:anywhere;font-size:14px}
 #shots{display:flex;gap:8px;overflow-x:auto}
 #shots a img{height:90px;border-radius:6px;display:block}
+label{display:flex;gap:8px;align-items:center;min-height:44px}
+input[type=checkbox]{width:20px;height:20px}
+.status{font-weight:600}
 </style>
 </head>
 <body>
-<main>
-<h1>iation</h1>
-<div class="stage"><video id="v" class="mirror" autoplay playsinline muted></video><div id="msg">Pulsa «Encender cámara» y permite el acceso cuando el navegador lo pida.</div></div>
-<div class="bar">
-  <button id="on" class="main">Encender cámara</button>
-  <button id="off">Apagar</button>
-  <select id="dev" aria-label="Cámara"></select>
-  <button id="mir">Espejo</button>
-  <button id="snap">Hacer foto</button>
-</div>
-<div id="shots"></div>
+<header><div><h1>iation</h1><a href="#" id="home-link">Inicio</a></div></header>
+
+<main id="home">
+  <p>Deja el ordenador mirando a tu mascota y mírala desde el móvil cuando estés fuera.</p>
+  <div class="choices">
+    <button class="big main" id="go-cam">Este dispositivo es la cámara<small>Úsalo en el ordenador que se queda en casa.</small></button>
+    <button class="big" id="go-view">Ver mi cámara<small>Úsalo en el móvil. Necesitas el enlace o el código de la cámara.</small></button>
+  </div>
 </main>
+
+<main id="cam" class="hidden">
+  <div class="stage"><video id="cv" autoplay playsinline muted></video><span id="live" class="live hidden">EN EMISIÓN</span><div id="cmsg" class="msg">Pulsa «Empezar a emitir» y permite el acceso a la cámara.</div></div>
+  <div class="bar">
+    <button id="start" class="main">Empezar a emitir</button>
+    <button id="stop">Parar</button>
+    <select id="dev" aria-label="Cámara"></select>
+    <label><input type="checkbox" id="aud" checked> Enviar sonido</label>
+  </div>
+  <p class="status" id="cstatus">Sin emitir.</p>
+  <div class="panel">
+    <h2>Abre esto en tu móvil</h2>
+    <div class="share">
+      <div id="qr"></div>
+      <div>
+        <p>Escanea el código QR con el móvil o envíate este enlace. Guárdalo: es el mismo cada vez.</p>
+        <p><code id="link"></code></p>
+        <div class="bar"><button id="copy">Copiar enlace</button><button id="renew">Cambiar código</button></div>
+        <p><small>Cualquiera que tenga este enlace puede ver la cámara. No lo compartas. «Cambiar código» deja sin acceso los enlaces antiguos.</small></p>
+      </div>
+    </div>
+  </div>
+  <div class="panel">
+    <h2>Para que funcione todo el día</h2>
+    <p>Deja esta pestaña abierta y el ordenador enchufado. Desactiva la suspensión del ordenador en su configuración de energía. La pantalla puede apagarse, pero el ordenador no debe dormirse.</p>
+  </div>
+</main>
+
+<main id="view" class="hidden">
+  <div class="stage"><video id="vv" autoplay playsinline muted></video><div id="vmsg" class="msg">Conectando con la cámara…</div></div>
+  <div class="bar">
+    <button id="sound" class="main">Activar sonido</button>
+    <button id="snap">Hacer foto</button>
+    <button id="full">Pantalla completa</button>
+    <button id="retry">Reconectar</button>
+  </div>
+  <p class="status" id="vstatus"></p>
+  <div id="shots"></div>
+  <div class="panel hidden" id="askcode">
+    <h2>Código de la cámara</h2>
+    <p>Abre iation en el ordenador, pulsa «Este dispositivo es la cámara» y escanea el QR o copia el enlace.</p>
+  </div>
+</main>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://unpkg.com/qrcode-generator@1.4.4/qrcode.js"></script>
 <script>
 {
-const v=document.getElementById('v'),msg=document.getElementById('msg'),dev=document.getElementById('dev'),shots=document.getElementById('shots');
-let stream=null;
-function stop(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}v.srcObject=null;msg.style.display='grid';msg.textContent='Cámara apagada.'}
-async function list(){
-  const all=await navigator.mediaDevices.enumerateDevices();
-  const cams=all.filter(d=>d.kind==='videoinput');
-  const cur=dev.value;dev.textContent='';
-  cams.forEach((c,i)=>{const o=document.createElement('option');o.value=c.deviceId;o.textContent=c.label||('Cámara '+(i+1));dev.appendChild(o)});
-  if(cur)dev.value=cur;
+const $=id=>document.getElementById(id);
+const PREFIX='iation-cam-';
+const CFG={config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:global.stun.twilio.com:3478'}]}};
+const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+const newCode=()=>{const a='abcdefghijkmnpqrstuvwxyz23456789';return [...crypto.getRandomValues(new Uint8Array(16))].map(x=>a[x%a.length]).join('')};
+const base=()=>location.origin+location.pathname;
+
+/* ---------- routing ---------- */
+function show(id){for(const s of ['home','cam','view'])$(s).classList.toggle('hidden',s!==id)}
+function route(){
+  const h=location.hash.slice(1);
+  if(h.startsWith('ver-')){const c=h.slice(4).replace(/[^a-z0-9]/g,'');store.set('iation-view',c);show('view');startView(c)}
+  else if(h==='camara'){show('cam');renderShare()}
+  else{stopView();show('home')}
 }
-async function start(){
-  stop();
-  if(!navigator.mediaDevices?.getUserMedia){msg.textContent='Este navegador no permite acceder a la cámara.';return}
+$('go-cam').onclick=()=>{location.hash='camara'};
+$('go-view').onclick=()=>{const c=store.get('iation-view');if(c)location.hash='ver-'+c;else{show('view');$('askcode').classList.remove('hidden');$('vmsg').textContent='Falta el enlace de la cámara.'}};
+$('home-link').onclick=e=>{e.preventDefault();location.hash=''};
+addEventListener('hashchange',route);
+
+/* ---------- camera (sender) ---------- */
+let camCode=store.get('iation-code');
+if(!camCode){camCode=newCode();store.set('iation-code',camCode)}
+let stream=null,peer=null,wake=null;const viewers=new Set();
+function viewLink(){return base()+'#ver-'+camCode}
+function renderShare(){
+  $('link').textContent=viewLink();
+  try{const q=qrcode(0,'M');q.addData(viewLink());q.make();$('qr').innerHTML=q.createSvgTag({cellSize:4,margin:2,scalable:true})}catch(e){$('qr').textContent=''}
+  listDevices();
+}
+async function listDevices(){
   try{
-    stream=await navigator.mediaDevices.getUserMedia({video:dev.value?{deviceId:{exact:dev.value}}:{width:{ideal:1280},height:{ideal:720}},audio:false});
-    v.srcObject=stream;msg.style.display='none';await list();
-  }catch(e){msg.style.display='grid';msg.textContent='No se pudo acceder a la cámara: '+(e.name==='NotAllowedError'?'permiso denegado. Revisa los permisos del navegador.':e.name==='NotFoundError'?'no se encontró ninguna cámara.':e.message)}
+    const cams=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');
+    const cur=$('dev').value;$('dev').textContent='';
+    cams.forEach((c,i)=>{const o=document.createElement('option');o.value=c.deviceId;o.textContent=c.label||('Cámara '+(i+1));$('dev').appendChild(o)});
+    if(cur)$('dev').value=cur;
+  }catch(e){}
 }
-document.getElementById('on').onclick=start;
-document.getElementById('off').onclick=stop;
-dev.onchange=()=>{if(stream)start()};
-document.getElementById('mir').onclick=()=>v.classList.toggle('mirror');
-document.getElementById('snap').onclick=()=>{
-  if(!stream)return;
-  const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;
-  const x=c.getContext('2d');if(v.classList.contains('mirror')){x.translate(c.width,0);x.scale(-1,1)}
-  x.drawImage(v,0,0);
-  const a=document.createElement('a');a.href=c.toDataURL('image/png');a.download='foto-'+Date.now()+'.png';a.title='Descargar foto';
-  const i=document.createElement('img');i.src=a.href;i.alt='Foto';a.appendChild(i);shots.prepend(a);
+function cstatus(t){$('cstatus').textContent=t}
+function updateCount(){
+  if(!peer)return;
+  cstatus(peer.open?(viewers.size?`Emitiendo. ${viewers.size===1?'1 persona mirando':viewers.size+' personas mirando'}.`:'Emitiendo. Nadie mirando ahora mismo.'):'Conectando…');
+}
+async function startCam(){
+  stopCam(true);
+  if(!navigator.mediaDevices?.getUserMedia){$('cmsg').textContent='Este navegador no permite usar la cámara.';return}
+  try{
+    const d=$('dev').value;
+    stream=await navigator.mediaDevices.getUserMedia({video:d?{deviceId:{exact:d}}:{width:{ideal:1280},height:{ideal:720}},audio:$('aud').checked});
+  }catch(e){$('cmsg').style.display='grid';$('cmsg').textContent='No se pudo usar la cámara: '+(e.name==='NotAllowedError'?'permiso denegado.':e.name==='NotFoundError'?'no hay ninguna cámara.':e.message);return}
+  $('cv').srcObject=stream;$('cmsg').style.display='none';$('live').classList.remove('hidden');
+  listDevices();
+  try{wake=await navigator.wakeLock?.request('screen')}catch(e){}
+  openPeer();
+}
+function openPeer(){
+  if(typeof Peer==='undefined'){cstatus('No se pudo cargar la conexión. Revisa internet y recarga la página.');return}
+  cstatus('Conectando…');
+  peer=new Peer(PREFIX+camCode,CFG);
+  const p=peer;
+  p.on('open',updateCount);
+  p.on('connection',conn=>{
+    conn.on('open',()=>{
+      if(!stream)return conn.close();
+      const call=p.call(conn.peer,stream);
+      viewers.add(conn.peer);updateCount();
+      const gone=()=>{viewers.delete(conn.peer);updateCount()};
+      call.on('close',gone);conn.on('close',()=>{gone();call.close()});
+      call.on('error',gone);
+    });
+  });
+  p.on('disconnected',()=>{cstatus('Conexión perdida. Reconectando…');setTimeout(()=>{if(peer===p&&!p.destroyed)p.reconnect()},3000)});
+  p.on('error',e=>{
+    if(e.type==='unavailable-id'){cstatus('Esta cámara ya está emitiendo en otra pestaña. Ciérrala o espera un minuto y vuelve a pulsar «Empezar a emitir».');p.destroy();if(peer===p)peer=null;setTimeout(()=>{if(stream&&!peer)openPeer()},20000)}
+    else if(['network','server-error','socket-error','socket-closed'].includes(e.type)){cstatus('Sin conexión. Reintentando…');p.destroy();if(peer===p)peer=null;setTimeout(()=>{if(stream&&!peer)openPeer()},5000)}
+  });
+}
+function stopCam(quiet){
+  if(peer){peer.destroy();peer=null}
+  viewers.clear();
+  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
+  $('cv').srcObject=null;$('live').classList.add('hidden');
+  try{wake?.release()}catch(e){}wake=null;
+  if(!quiet){$('cmsg').style.display='grid';$('cmsg').textContent='Emisión parada.';cstatus('Sin emitir.')}
+}
+$('start').onclick=startCam;
+$('stop').onclick=()=>stopCam(false);
+$('dev').onchange=()=>{if(stream)startCam()};
+$('aud').onchange=()=>{if(stream)startCam()};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(viewLink());$('copy').textContent='Copiado'}catch(e){$('copy').textContent='Cópialo a mano'}setTimeout(()=>$('copy').textContent='Copiar enlace',2000)};
+$('renew').onclick=()=>{camCode=newCode();store.set('iation-code',camCode);renderShare();if(stream)startCam()};
+document.addEventListener('visibilitychange',async()=>{if(stream&&document.visibilityState==='visible'&&!wake){try{wake=await navigator.wakeLock?.request('screen')}catch(e){}}});
+
+/* ---------- viewer ---------- */
+let vpeer=null,vcode=null,timer=null,lastStream=null;
+function vstatus(t){$('vstatus').textContent=t}
+function vmsg(t){$('vmsg').style.display=t?'grid':'none';$('vmsg').textContent=t||''}
+function startView(code){
+  stopView();vcode=code;$('askcode').classList.add('hidden');
+  if(typeof Peer==='undefined'){vmsg('No se pudo cargar la conexión. Revisa internet y recarga.');return}
+  vmsg('Conectando con la cámara…');vstatus('');
+  const p=vpeer=new Peer(CFG);
+  p.on('open',()=>dial(p));
+  p.on('call',call=>{
+    call.answer();
+    call.on('stream',s=>{lastStream=s;$('vv').srcObject=s;vmsg('');vstatus('En directo.')});
+    call.on('close',()=>retry('La cámara se ha desconectado. Reintentando…'));
+    const pc=call.peerConnection;
+    if(pc)pc.addEventListener('iceconnectionstatechange',()=>{if(['failed','disconnected'].includes(pc.iceConnectionState))retry('Se ha cortado la conexión. Reintentando…');if(pc.iceConnectionState==='failed')vstatus('No se pudo conectar. Algunas redes móviles bloquean la conexión directa: prueba con wifi.')});
+  });
+  p.on('error',e=>{
+    if(e.type==='peer-unavailable')retry('La cámara no está emitiendo. Enciende la emisión en el ordenador. Reintentando…');
+    else retry('Problema de conexión. Reintentando…');
+  });
+  p.on('disconnected',()=>{setTimeout(()=>{if(vpeer===p&&!p.destroyed)p.reconnect()},3000)});
+}
+function dial(p){
+  const conn=p.connect(PREFIX+vcode,{reliable:true});
+  conn.on('close',()=>retry('La cámara se ha desconectado. Reintentando…'));
+}
+function retry(text){
+  if(!vcode||timer)return;
+  vmsg(text);
+  timer=setTimeout(()=>{timer=null;if(vcode)startView(vcode)},5000);
+}
+function stopView(){clearTimeout(timer);timer=null;vcode=null;if(vpeer){vpeer.destroy();vpeer=null}$('vv').srcObject=null}
+$('retry').onclick=()=>{const c=vcode||store.get('iation-view');if(c)startView(c)};
+$('sound').onclick=()=>{const v=$('vv');v.muted=!v.muted;v.play().catch(()=>{});$('sound').textContent=v.muted?'Activar sonido':'Silenciar'};
+$('full').onclick=()=>{const s=$('vv').parentElement;(s.requestFullscreen||s.webkitRequestFullscreen||(()=>$('vv').webkitEnterFullscreen?.())).call(s)};
+$('snap').onclick=()=>{
+  const v=$('vv');if(!v.videoWidth)return;
+  const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);
+  const a=document.createElement('a');a.href=c.toDataURL('image/jpeg',.9);a.download='mascota-'+Date.now()+'.jpg';
+  const i=document.createElement('img');i.src=a.href;i.alt='Foto';a.appendChild(i);$('shots').prepend(a);
 };
+
+route();
 }
 </script>
 </body>
