@@ -36,7 +36,11 @@ code{overflow-wrap:anywhere;font-size:14px}
 #shots a img{height:90px;border-radius:6px;display:block}
 label{display:flex;gap:8px;align-items:center;min-height:44px}
 input[type=checkbox]{width:20px;height:20px}
-.rec{left:auto;right:10px;background:#111}
+.off{position:fixed;left:-4px;top:-4px;width:2px;height:2px;opacity:0;pointer-events:none}
+.state{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--soft);border-radius:12px;padding:16px;font-size:18px}
+.pill{background:var(--red);color:#fff;font-weight:700;font-size:15px;padding:6px 12px;border-radius:6px}
+.pill.rec{background:#111}
+#usage{font-size:14px;opacity:.85}
 input[type=range]{width:100%;accent-color:var(--ac);min-height:44px}
 .meter{position:relative;height:10px;background:#8883;border-radius:5px;overflow:hidden}
 .meter span{display:block;height:100%;width:0;background:var(--ac);transition:width .2s}
@@ -57,7 +61,8 @@ input[type=range]{width:100%;accent-color:var(--ac);min-height:44px}
 </main>
 
 <main id="cam" class="hidden">
-  <div class="stage"><video id="cv" autoplay playsinline muted></video><span id="live" class="live hidden">EN EMISIÓN</span><span id="recdot" class="live rec hidden">● GRABANDO</span><div id="cmsg" class="msg">Pulsa «Empezar a emitir» y permite el acceso a la cámara.</div></div>
+  <video id="cv" class="off" autoplay playsinline muted></video>
+  <div class="state"><span id="live" class="pill hidden">EN EMISIÓN</span><span id="recdot" class="pill rec hidden">● GRABANDO</span><div id="cmsg">Pulsa «Empezar a emitir» y permite el acceso a la cámara. La imagen solo se ve desde el móvil.</div></div>
   <div class="bar">
     <button id="start" class="main">Empezar a emitir</button>
     <button id="stop">Parar</button>
@@ -118,6 +123,7 @@ input[type=range]{width:100%;accent-color:var(--ac);min-height:44px}
     <button id="retry">Reconectar</button>
   </div>
   <p class="status" id="vstatus"></p>
+  <p id="usage"></p>
   <div id="shots"></div>
   <div class="panel hidden" id="askcode">
     <h2>Código de la cámara</h2>
@@ -187,7 +193,7 @@ async function startCam(){
   try{
     const d=$('dev').value;
     stream=await navigator.mediaDevices.getUserMedia({video:d?{deviceId:{exact:d}}:{width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}},audio:$('aud').checked});
-  }catch(e){$('cmsg').style.display='grid';$('cmsg').textContent='No se pudo usar la cámara: '+(e.name==='NotAllowedError'?'permiso denegado.':e.name==='NotFoundError'?'no hay ninguna cámara.':e.message);return}
+  }catch(e){$('cmsg').style.display='block';$('cmsg').textContent='No se pudo usar la cámara: '+(e.name==='NotAllowedError'?'permiso denegado.':e.name==='NotFoundError'?'no hay ninguna cámara.':e.message);return}
   $('cv').srcObject=stream;$('cmsg').style.display='none';$('live').classList.remove('hidden');
   listDevices();
   try{wake=await navigator.wakeLock?.request('screen')}catch(e){}
@@ -206,6 +212,7 @@ function openPeer(){
     conn.on('open',()=>{clearTimeout(t);$('cnote').textContent='';
       if(!stream)return conn.close();
       const call=p.call(conn.peer,stream);
+      saver(call);
       viewers.add(conn.peer);updateCount();
       const gone=()=>{viewers.delete(conn.peer);updateCount()};
       call.on('close',gone);conn.on('close',()=>{gone();call.close()});
@@ -218,6 +225,24 @@ function openPeer(){
     else if(['network','server-error','socket-error','socket-closed'].includes(e.type)){cstatus('Sin conexión. Reintentando…');p.destroy();if(peer===p)peer=null;setTimeout(()=>{if(stream&&!peer)openPeer()},5000)}
   });
 }
+/* Ahorro: si la conexión pasa por la retransmisión de Metered, limitar la calidad del directo */
+const RELAY_KBPS=900;
+async function relayInfo(pc){
+  const st=await pc.getStats();let pair=null;const c={};
+  st.forEach(r=>{if(r.type==='transport'&&r.selectedCandidatePairId)pair=st.get(r.selectedCandidatePairId);if(r.type==='local-candidate'||r.type==='remote-candidate')c[r.id]=r});
+  if(!pair)st.forEach(r=>{if(r.type==='candidate-pair'&&r.nominated&&r.state==='succeeded')pair=r});
+  if(!pair)return null;
+  return {relay:[c[pair.localCandidateId],c[pair.remoteCandidateId]].some(x=>x&&x.candidateType==='relay'),rx:pair.bytesReceived||0,tx:pair.bytesSent||0};
+}
+function saver(call){
+  let done=false;
+  const t=setInterval(async()=>{
+    const pc=call.peerConnection;if(!pc||pc.connectionState==='closed'){clearInterval(t);return}
+    const i=await relayInfo(pc).catch(()=>null);if(!i||done)return;
+    done=true;
+    if(i.relay)for(const sd of pc.getSenders()){if(sd.track?.kind!=='video')continue;const pr=sd.getParameters();if(!pr.encodings?.length)pr.encodings=[{}];pr.encodings[0].maxBitrate=RELAY_KBPS*1000;sd.setParameters(pr).catch(()=>{})}
+  },3000);
+}
 function stopCam(quiet){
   motionStop();
   if(peer){peer.destroy();peer=null}
@@ -225,7 +250,7 @@ function stopCam(quiet){
   if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
   $('cv').srcObject=null;$('live').classList.add('hidden');
   try{wake?.release()}catch(e){}wake=null;
-  if(!quiet){$('cmsg').style.display='grid';$('cmsg').textContent='Emisión parada.';cstatus('Sin emitir.')}
+  if(!quiet){$('cmsg').style.display='block';$('cmsg').textContent='Emisión parada.';cstatus('Sin emitir.')}
 }
 $('start').onclick=startCam;
 $('stop').onclick=()=>stopCam(false);
@@ -272,11 +297,19 @@ async function ensureFolder(ask){
   if(!dirOk)$('fname').textContent='Carpeta: '+dir.name+' (pulsa «Empezar a emitir» o «Elegir carpeta» para dar permiso otra vez)';
   idleState();
 }
-function motionStart(){motionStop();prev=null;hits=0;mtimer=setInterval(tick,250);idleState()}
-function motionStop(){clearInterval(mtimer);mtimer=null;prev=null;stopRec();$('lvl').style.width='0'}
-function tick(){
-  const v=$('cv');if(!stream||!v.videoWidth)return;
-  mx.drawImage(v,0,0,160,90);
+let ticker=null,ic=null,busy=false;
+function motionStart(){motionStop();prev=null;hits=0;
+  try{ic=window.ImageCapture?new ImageCapture(stream.getVideoTracks()[0]):null}catch(e){ic=null}
+  try{ticker=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),250)'],{type:'text/javascript'})));ticker.onmessage=tick}catch(e){mtimer=setInterval(tick,250)}
+  idleState()}
+function motionStop(){clearInterval(mtimer);mtimer=null;if(ticker){ticker.terminate();ticker=null}ic=null;prev=null;stopRec();$('lvl').style.width='0'}
+async function tick(){
+  if(busy||!stream)return;busy=true;
+  try{
+    if(ic){const bm=await ic.grabFrame();mx.drawImage(bm,0,0,160,90);bm.close?.()}
+    else{const v=$('cv');if(!v.videoWidth)return;mx.drawImage(v,0,0,160,90)}
+  }catch(e){const v=$('cv');if(!v.videoWidth)return;mx.drawImage(v,0,0,160,90)}
+  finally{busy=false}
   const d=mx.getImageData(0,0,160,90).data,n=160*90,g=new Uint8Array(n);let sum=0;
   for(let i=0;i<n;i++){const y=(d[i*4]*77+d[i*4+1]*150+d[i*4+2]*29)>>8;g[i]=y;sum+=y}
   if(prev){
@@ -336,7 +369,7 @@ function startView(full){
   p.on('call',call=>{
     call.answer();
     vmsg('Paso 3 de 3: recibiendo vídeo…');
-    call.on('stream',s=>{clearTimeout(watch);$('vv').srcObject=s;vmsg('');vstatus('En directo.');$('vv').play().catch(()=>{})});
+    call.on('stream',s=>{clearTimeout(watch);$('vv').srcObject=s;vmsg('');vstatus('En directo.');$('vv').play().catch(()=>{});meter(call)});
     call.on('close',()=>retry('La cámara se ha desconectado. Reintentando…'));
     const pc=call.peerConnection;
     if(pc)pc.addEventListener('iceconnectionstatechange',()=>{const st=pc.iceConnectionState;if(st==='failed')retry('No se pudo abrir la conexión. Reintentando…');else if(st==='disconnected')setTimeout(()=>{if(pc.iceConnectionState==='disconnected')retry('Se ha cortado la conexión. Reintentando…')},5000)});
@@ -357,6 +390,26 @@ function dial(p){
   });
   conn.on('close',()=>retry('La cámara se ha desconectado. Reintentando…'));
 }
+/* Consumo de la retransmisión (estimado en este móvil) */
+const monthKey=()=>{const d=new Date();return 'iation-relay-'+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
+const mb=b=>b>=1e9?(b/1e9).toFixed(2)+' GB':Math.round(b/1e6)+' MB';
+function showUsage(relay){
+  const used=+(store.get(monthKey())||0);
+  $('usage').textContent=(relay===true?'Conexión por retransmisión (gasta datos de Metered, calidad reducida para ahorrar). ':relay===false?'Conexión directa: no gasta datos de Metered. ':'')+
+    `Gastado este mes desde este móvil: ${mb(used)} de 20 GB (aprox.). El dato exacto está en dashboard.metered.ca.`;
+}
+let mtick=null;
+function meter(call){
+  clearInterval(mtick);let last=0;
+  mtick=setInterval(async()=>{
+    const pc=call.peerConnection;if(!pc||pc.connectionState==='closed'){clearInterval(mtick);return}
+    const i=await relayInfo(pc).catch(()=>null);if(!i)return;
+    const tot=i.rx+i.tx,d=Math.max(0,tot-last);last=tot;
+    if(i.relay&&d)store.set(monthKey(),String(+(store.get(monthKey())||0)+d));
+    showUsage(i.relay);
+  },5000);
+}
+showUsage();
 function stuck(){
   vstatus('Lleva demasiado tiempo. '+$('vmsg').textContent.replace('…','.'));
   retry('Reintentando…');
@@ -367,7 +420,7 @@ function retry(text){
   vmsg(text);
   timer=setTimeout(()=>{timer=null;if(vfull)startView(vfull)},5000);
 }
-function stopView(){clearTimeout(timer);clearTimeout(watch);timer=null;vcode=null;vfull=null;if(vpeer){vpeer.destroy();vpeer=null}$('vv').srcObject=null}
+function stopView(){clearInterval(mtick);clearTimeout(timer);clearTimeout(watch);timer=null;vcode=null;vfull=null;if(vpeer){vpeer.destroy();vpeer=null}$('vv').srcObject=null}
 $('retry').onclick=()=>{const c=vfull||store.get('iation-view');if(c)startView(c)};
 $('sound').onclick=()=>{const v=$('vv');v.muted=!v.muted;v.play().catch(()=>{});$('sound').textContent=v.muted?'Activar sonido':'Silenciar'};
 $('full').onclick=()=>{const s=$('vv').parentElement;(s.requestFullscreen||s.webkitRequestFullscreen||(()=>$('vv').webkitEnterFullscreen?.())).call(s)};
