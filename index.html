@@ -46,6 +46,16 @@ input[type=range]{width:100%;accent-color:var(--ac);min-height:44px}
 .meter span{display:block;height:100%;width:0;background:var(--ac);transition:width .2s}
 .meter i{position:absolute;top:0;bottom:0;width:2px;background:var(--red)}
 .panel h3{margin:8px 0 0;font-size:17px}
+summary{font-weight:700;font-size:18px;cursor:pointer;min-height:44px;display:flex;align-items:center}
+.log{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.log li{display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;align-items:center;padding:8px 0;border-bottom:1px solid #8883}
+.log .kind{font-size:13px;font-weight:700;padding:2px 8px;border-radius:5px;color:#fff;background:var(--ac)}
+.log .kind.a{background:#2e6f8e}
+.log .when{font-weight:600}
+.log .dur{text-align:end;font-variant-numeric:tabular-nums}
+.log .name{grid-column:1/-1;opacity:.7;overflow-wrap:anywhere}
+#cam button.big{min-height:96px}
+#fname{overflow-wrap:anywhere}
 .ctl{display:grid;gap:8px}
 button:disabled,select:disabled,input:disabled{opacity:.5;cursor:default}
 #tu,#tp{font:inherit;font-size:16px;min-height:44px;padding:0 12px;border-radius:8px;border:1px solid #8886;background:var(--bg);color:var(--ink);flex:1 1 180px}
@@ -65,51 +75,26 @@ button:disabled,select:disabled,input:disabled{opacity:.5;cursor:default}
 
 <main id="cam" class="hidden">
   <video id="cv" class="off" autoplay playsinline muted></video>
-  <div class="state"><span id="live" class="pill hidden">CÁMARA ENCENDIDA</span><span id="recdot" class="pill rec hidden">● GRABANDO</span><div id="cmsg">Pulsa «Activar iation en este ordenador». Después podrás controlarlo todo desde el móvil.</div></div>
-  <div class="bar">
-    <button id="arm" class="main">Activar iation en este ordenador</button>
-    <button id="disarm">Desactivar</button>
-  </div>
-  <p class="status" id="cstatus">Desactivado.</p>
-  <p id="cnote"></p>
+  <div class="hidden"><span id="live"></span><span id="recdot"></span><div id="cmsg"></div></div>
+  <button id="arm" class="big main">Arrancar iation<small>Después, todo se controla desde el móvil.</small></button>
+  <p class="hidden" id="cstatus"></p><p class="hidden" id="cnote"></p>
   <div class="panel">
-    <h2>Controles</h2>
-    <p><small>Son los mismos que verás en el móvil. Los cambios se ven al momento en los dos sitios.</small></p>
-    <div id="c-ctl" class="ctl"></div>
-  </div>
-  <div class="panel">
-    <h2>Abre esto en tu móvil</h2>
     <div class="share">
       <div id="qr"></div>
       <div>
-        <p>Escanea el código QR con el móvil o envíate este enlace. Guárdalo: es el mismo cada vez.</p>
+        <h2>Escanéalo con el móvil</h2>
+        <p>Desde el móvil verás la cámara y controlarás todo. Guarda el enlace en favoritos.</p>
+        <div class="bar"><button id="copy">Copiar enlace</button></div>
         <p><code id="link"></code></p>
-        <div class="bar"><button id="copy">Copiar enlace</button><button id="renew">Cambiar código</button></div>
-        <p><small>Cualquiera que tenga este enlace puede ver y controlar la cámara. No lo compartas. «Cambiar código» deja sin acceso los enlaces antiguos.</small></p>
       </div>
     </div>
   </div>
   <div class="panel">
     <h2>Carpeta de grabaciones</h2>
-    <p>Los vídeos y audios se guardan en esta carpeta. Si eliges una carpeta de Google Drive, te aparecerán en la app de Drive del móvil. Necesita Chrome o Edge en el ordenador.</p>
-    <div class="bar"><button id="folder">Elegir carpeta</button></div>
-    <p id="fname">Ninguna carpeta elegida.</p>
+    <div class="bar"><button id="folder">Elegir carpeta</button><span id="fname">Ninguna carpeta elegida.</span></div>
+    <small>Elige una carpeta de Google Drive para ver las grabaciones en el móvil. Necesita Chrome o Edge.</small>
   </div>
-  <div class="panel">
-    <h2>Si no conecta fuera de casa</h2>
-    <p>Algunas redes, sobre todo los datos móviles, bloquean la conexión directa. Para saltarlo hace falta un servidor de retransmisión gratuito:</p>
-    <ol>
-      <li>Crea una cuenta gratis en <a href="https://dashboard.metered.ca/signup?tool=turnserver" target="_blank" rel="noopener">metered.ca</a> (20 GB al mes gratis).</li>
-      <li>En su panel, entra en <b>TURN Server</b> → <b>Credentials</b>, y copia el <b>Username</b> y la <b>Password</b>.</li>
-      <li>Pégalos aquí, pulsa «Guardar» y vuelve a escanear el QR con el móvil.</li>
-    </ol>
-    <div class="bar"><input id="tu" placeholder="Username" autocomplete="off" aria-label="Usuario TURN"><input id="tp" placeholder="Password" autocomplete="off" aria-label="Contraseña TURN"><button id="tsave" class="main">Guardar</button></div>
-    <p class="status" id="tstate"></p>
-  </div>
-  <div class="panel">
-    <h2>Para que funcione todo el día</h2>
-    <p>Deja esta pestaña abierta y el ordenador enchufado. Desactiva la suspensión del ordenador en su configuración de energía. La pantalla puede apagarse, pero el ordenador no debe dormirse. Si el navegador se reinicia, iation se vuelve a activar solo al abrirlo; haz un clic en la página para que pueda volver a guardar en la carpeta.</p>
-  </div>
+  <p><small>Deja esta pestaña abierta y el ordenador sin suspender.</small></p>
 </main>
 
 <main id="view" class="hidden">
@@ -126,6 +111,21 @@ button:disabled,select:disabled,input:disabled{opacity:.5;cursor:default}
     <h2>Controles de la cámara</h2>
     <div id="v-ctl" class="ctl"></div>
   </div>
+  <div class="panel hidden" id="vlogp">
+    <h2>Últimas grabaciones</h2>
+    <ul id="vlog" class="log"></ul>
+    <small>Los archivos están en la carpeta de grabaciones (Google Drive), con el mismo nombre.</small>
+  </div>
+  <details class="panel hidden" id="vadv">
+    <summary>Ajustes avanzados</summary>
+    <h3>Retransmisión para conectar fuera de casa</h3>
+    <p>Con datos móviles suele hacer falta. Crea una cuenta gratis en <a href="https://dashboard.metered.ca/signup?tool=turnserver" target="_blank" rel="noopener">metered.ca</a>, entra en <b>TURN Server</b>, crea una credencial y pega aquí su <b>username</b> y <b>credential</b>. Hazlo con el móvil en el wifi de casa.</p>
+    <div class="bar"><input id="tu" placeholder="Username" autocomplete="off" aria-label="Usuario TURN"><input id="tp" placeholder="Password / credential" autocomplete="off" aria-label="Contraseña TURN"><button id="tsave" class="main">Guardar</button></div>
+    <p class="status" id="tstate"></p>
+    <h3>Código de acceso</h3>
+    <p>Si crees que alguien más tiene tu enlace, cámbialo. Este móvil se actualiza solo; en otros móviles habrá que escanear de nuevo el QR del ordenador.</p>
+    <div class="bar"><button id="renew">Cambiar código</button></div>
+  </details>
   <div id="shots"></div>
   <div class="panel hidden" id="askcode">
     <h2>Código de la cámara</h2>
@@ -167,7 +167,7 @@ function ctlHTML(x){return `
   <div class="meter" aria-hidden="true"><span id="${x}-alvl"></span><i id="${x}-athr"></i></div>
   <small>Las barras muestran el movimiento y el ruido de ahora mismo; se graba cuando pasan la raya roja. Si graba sin motivo, baja la sensibilidad o sube el límite.</small>
   <p class="status" id="${x}-state"></p>`}
-$('c-ctl').innerHTML=ctlHTML('c');$('v-ctl').innerHTML=ctlHTML('v');
+$('v-ctl').innerHTML=ctlHTML('v');
 function bindCtl(x,cur,send){
   $(x+'-cam').onclick=()=>send({camOn:!cur().camOn});
   $(x+'-dev').onchange=e=>send({dev:e.target.value});
@@ -231,8 +231,6 @@ function clean(p){
 async function setS(patch,local){
   patch=clean(patch);
   const old={...S};Object.assign(S,patch);saveS();
-  if(local&&(S.motion||S.audio)&&!dirOk)await (dir?ensureFolder(true):pickFolder());
-  if(local)resumeAudio();
   if(armed){
     if(old.camOn!==S.camOn||(S.camOn&&(old.dev!==S.dev||needAudio(old)!==needAudio(S)))){if(S.camOn)await startStream();else stopStream()}
     else if(old.sound!==S.sound)recallAll();
@@ -241,21 +239,25 @@ async function setS(patch,local){
   }
   push();
 }
-bindCtl('c',()=>S,p=>setS(p,true));
 
-function viewLink(){return base()+'#ver-'+camCode+(camTurn?'~'+enc(camTurn):'')}
-function fillTurn(){$('tu').value=camTurn?.u||'';$('tp').value=camTurn?.p||'';$('tstate').textContent=camTurn?'Retransmisión activada.':'Sin retransmisión: puede no conectar con datos móviles.'}
-$('tsave').onclick=()=>{const u=$('tu').value.trim(),pw=$('tp').value.trim();camTurn=u&&pw?{u,p:pw}:null;store.set('iation-turn',camTurn?JSON.stringify(camTurn):'');renderShare();if(armed)reopenPeer();$('tstate').textContent+=' Vuelve a escanear el QR o abrir el enlace nuevo en el móvil.'};
+function viewLink(){return base()+'#ver-'+fullCode()}
+const fullCode=()=>camCode+(camTurn?'~'+enc(camTurn):'');
+/* cambio de retransmisión o de código pedido desde el móvil: avisar a los móviles del enlace nuevo y reconectar */
+function relink(){
+  store.set('iation-code',camCode);store.set('iation-turn',camTurn?JSON.stringify(camTurn):'');
+  renderShare();
+  for(const v of V.values())if(v.conn.open)try{v.conn.send({t:'link',full:fullCode()})}catch(e){}
+  setTimeout(()=>{if(armed)reopenPeer()},1500);
+}
 function renderShare(){
   $('link').textContent=viewLink();
   try{const q=qrcode(0,'M');q.addData(viewLink());q.make();$('qr').innerHTML=q.createSvgTag({cellSize:4,margin:2,scalable:true})}catch(e){$('qr').textContent=''}
-  fillTurn();listDevices();push();
+  listDevices();push();
 }
 async function listDevices(){
   try{devices=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'&&d.deviceId).map(d=>({id:d.deviceId,label:d.label}))}catch(e){}
 }
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(viewLink());$('copy').textContent='Copiado'}catch(e){$('copy').textContent='Cópialo a mano'}setTimeout(()=>$('copy').textContent='Copiar enlace',2000)};
-$('renew').onclick=()=>{camCode=newCode();store.set('iation-code',camCode);renderShare();if(armed)reopenPeer()};
 
 /* activar / desactivar */
 async function arm(gesture){
@@ -273,8 +275,7 @@ function disarm(){
   try{wake?.release()}catch(e){}wake=null;
   push();
 }
-$('arm').onclick=()=>{if(armed)push();else arm(true)};
-$('disarm').onclick=disarm;
+$('arm').onclick=()=>{if(armed)disarm();else arm(true)};
 /* tras reabrir el navegador: un clic en la página devuelve el permiso de carpeta y el audio */
 document.addEventListener('pointerdown',()=>{if(!armed)return;resumeAudio();if((S.motion||S.audio)&&dir&&!dirOk)ensureFolder(true)},true);
 document.addEventListener('visibilitychange',async()=>{if(armed&&document.visibilityState==='visible'&&!wake){try{wake=await navigator.wakeLock?.request('screen')}catch(e){}}});
@@ -309,7 +310,7 @@ function openPeer(){
   p.on('connection',conn=>{
     $('cnote').textContent='Un móvil está intentando conectar…';
     const t=setTimeout(()=>{if(!conn.open)$('cnote').textContent='Un móvil intentó conectar pero la red no dejó abrir la conexión. Revisa la retransmisión.'},25000);
-    conn.on('open',()=>{clearTimeout(t);$('cnote').textContent='';V.set(conn.peer,{conn,call:null,watch:false});push()});
+    conn.on('open',()=>{clearTimeout(t);$('cnote').textContent='';V.set(conn.peer,{conn,call:null,watch:false});push();sendLog(conn)});
     conn.on('data',m=>onMsg(conn.peer,m));
     conn.on('close',()=>{const v=V.get(conn.peer);if(v&&v.conn===conn){v.call?.close();V.delete(conn.peer)}push()});
   });
@@ -324,6 +325,8 @@ function onMsg(id,m){
   const v=V.get(id);if(!v||!m||typeof m!=='object')return;
   if(m.t==='watch'){v.watch=!!m.on;if(v.watch)callViewer(id);else{v.call?.close();v.call=null}}
   else if(m.t==='set'&&m.p&&typeof m.p==='object')setS(m.p,false);
+  else if(m.t==='turn'){const u=String(m.u||'').trim().slice(0,200),p=String(m.p||'').trim().slice(0,200);camTurn=u&&p?{u,p}:null;relink()}
+  else if(m.t==='renew'){camCode=newCode();relink()}
 }
 const sendStream=()=>S.sound?stream:new MediaStream(stream.getVideoTracks());
 function callViewer(id){
@@ -336,7 +339,7 @@ function recallAll(){for(const id of V.keys())callViewer(id)}
 
 /* estado: se muestra aquí y se envía a los móviles */
 function infoText(){
-  if(!armed)return 'Desactivado.';
+  if(!armed)return 'iation está detenido.';
   if(!S.camOn)return 'Cámara apagada. El ordenador sigue conectado esperando órdenes.';
   if(camErr)return camErr;
   if(!stream)return 'Encendiendo la cámara…';
@@ -350,18 +353,19 @@ function infoText(){
   const r=recKind==='video'?'Grabando vídeo (hay movimiento).':recKind==='audio'?'Grabando audio (hay ruido).':want?'Vigilando.':'Cámara encendida. Grabación automática desactivada.';
   return r+extra+(saved?` Guardados desde que se activó: ${saved}.`:'')+(want&&dir?` Carpeta: ${dir.name}.`:'');
 }
-function snapshot(){return{t:'state',armed,camOn:S.camOn,on:!!stream,sound:S.sound,dev:S.dev,devices,motion:S.motion,sens:S.sens,audio:S.audio,alev:S.alev,mlvl,alvl,rec:recKind,info:infoText(),viewers:V.size}}
+function snapshot(){return{t:'state',armed,turn:!!camTurn,camOn:S.camOn,on:!!stream,sound:S.sound,dev:S.dev,devices,motion:S.motion,sens:S.sens,audio:S.audio,alev:S.alev,mlvl,alvl,rec:recKind,info:infoText(),viewers:V.size}}
 let lastPush=0;
 function push(){
   lastPush=Date.now();
   const st=snapshot();
-  renderCtl('c',st,armed);
   $('live').classList.toggle('hidden',!stream);
   $('recdot').classList.toggle('hidden',!recKind);
   $('recdot').textContent=recKind==='audio'?'● GRABANDO AUDIO':'● GRABANDO';
-  $('cmsg').textContent=armed?(stream?'La imagen solo se ve desde el móvil.':S.camOn?'':'Cámara apagada.'):'Pulsa «Activar iation en este ordenador». Después podrás controlarlo todo desde el móvil.';
-  $('cstatus').textContent=!armed?'Desactivado.':!peer||!peer.open?'Conectando…':V.size?`Activo. ${V.size===1?'1 móvil conectado':V.size+' móviles conectados'}.`:'Activo. Ningún móvil conectado ahora mismo.';
-  $('arm').disabled=armed;$('disarm').disabled=!armed;
+  $('cmsg').textContent=st.info;
+  $('cstatus').textContent=!armed?'':!peer||!peer.open?'Conectando…':V.size?`${V.size===1?'1 móvil conectado':V.size+' móviles conectados'}.`:'Ningún móvil conectado ahora mismo.';
+  $('arm').firstChild.textContent=armed?'Detener iation':'Arrancar iation';
+  $('arm').lastChild.textContent=armed?'iation está en marcha. Contrólalo desde el móvil.':'Después, todo se controla desde el móvil.';
+  $('arm').classList.toggle('main',!armed);
   for(const v of V.values())if(v.conn.open)try{v.conn.send(st)}catch(e){}
 }
 
@@ -472,6 +476,9 @@ async function tick(){
 
 /* grabación */
 let rec=null,recKind=null,recStart=0,saved=0,chain=Promise.resolve();
+let LOG=[];try{LOG=JSON.parse(store.get('iation-log')||'[]')}catch(e){}
+function sendLog(c){const m={t:'log',items:LOG.slice(-50)};if(c){try{c.send(m)}catch(e){}return}for(const v of V.values())if(v.conn.open)try{v.conn.send(m)}catch(e){}}
+function logSave(){LOG=LOG.slice(-200);store.set('iation-log',JSON.stringify(LOG));sendLog()}
 const VTYPES=['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4;codecs=avc1,opus','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
 const ATYPES=['audio/mp4;codecs=mp4a.40.2','audio/mp4','audio/webm;codecs=opus','audio/webm'];
 const pickType=l=>l.find(t=>MediaRecorder.isTypeSupported(t))||'';
@@ -487,10 +494,11 @@ function startRec(kind){
   let r;
   try{r=new MediaRecorder(src,{...opts,mimeType:type||undefined})}catch(e){camErr='No se pudo grabar: '+e.message;return push()}
   rec=r;recKind=kind;recStart=Date.now();
+  const entry={k:kind,s:recStart,d:null,n:name,b:0};LOG.push(entry);logSave();
   const opened=(async()=>{const fh=await dir.getFileHandle(name,{create:true});return fh.createWritable()})();
   opened.catch(e=>{dirOk=false;showFolder();stopRec()});
-  r.ondataavailable=e=>{if(e.data.size)chain=chain.then(()=>opened).then(w=>w.write(e.data)).catch(()=>{})};
-  r.onstop=()=>{chain=chain.then(()=>opened).then(w=>w.close()).then(()=>{saved++;push()}).catch(()=>{})};
+  r.ondataavailable=e=>{if(e.data.size){entry.b+=e.data.size;chain=chain.then(()=>opened).then(w=>w.write(e.data)).catch(()=>{})}};
+  r.onstop=()=>{entry.d=Math.round((Date.now()-entry.s)/1000);chain=chain.then(()=>opened).then(w=>w.close()).then(()=>{saved++;logSave();push()}).catch(()=>{entry.err=1;logSave()})};
   r.start(1000);
   push();
 }
@@ -540,8 +548,13 @@ function dial(p){
     if(st==='checking')vmsg('Paso 3 de 3: cámara encontrada, abriendo conexión…');
     if(st==='failed')retry(vturn?'La red no deja conectar con la cámara. Reintentando…':'La red no deja conectar. Activa la retransmisión en el ordenador (sección «Si no conecta fuera de casa»). Reintentando…');
   });
-  conn.on('open',()=>{clearTimeout(watch);$('vpanel').classList.remove('hidden');conn.send({t:'watch',on:true});vstatus('Conectado con el ordenador.')});
-  conn.on('data',m=>{if(m&&m.t==='state'){vst=m;renderCtl('v',m,true);stage()}});
+  conn.on('open',()=>{clearTimeout(watch);for(const id of ['vpanel','vlogp','vadv'])$(id).classList.remove('hidden');conn.send({t:'watch',on:true});vstatus('Conectado con el ordenador.')});
+  conn.on('data',m=>{
+    if(!m||typeof m!=='object')return;
+    if(m.t==='state'){vst=m;renderCtl('v',m,true);stage();$('tstate').textContent=m.turn?'Retransmisión activada.':'Sin retransmisión.'}
+    else if(m.t==='log'&&Array.isArray(m.items))renderLog(m.items);
+    else if(m.t==='link'&&typeof m.full==='string'){store.set('iation-view',m.full);vstatus('Enlace actualizado. Reconectando…');setTimeout(()=>{location.hash='ver-'+m.full},800)}
+  });
   conn.on('close',()=>retry('Se ha perdido la conexión con el ordenador. Reintentando…'));
 }
 /* consumo de la retransmisión (estimado en este móvil) */
@@ -583,7 +596,28 @@ function retry(text){
   vmsg(text);
   timer=setTimeout(()=>{timer=null;if(vfull)startView(vfull)},5000);
 }
-function stopView(){clearInterval(mtick);clearTimeout(timer);clearTimeout(watch);timer=null;vcode=null;vfull=null;vst=null;vconn=null;if(vpeer){vpeer.destroy();vpeer=null}$('vv').srcObject=null;$('vpanel').classList.add('hidden')}
+/* registro de grabaciones */
+let logItems=[];
+function fmtDur(d){if(d==null)return 'grabando…';const m=Math.floor(d/60),s=d%60;return m?`${m} min ${s} s`:`${s} s`}
+function fmtDay(ts){const d=new Date(ts),t=new Date(),y=new Date();y.setDate(t.getDate()-1);
+  if(d.toDateString()===t.toDateString())return 'Hoy';if(d.toDateString()===y.toDateString())return 'Ayer';
+  return d.toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'})}
+function renderLog(items){
+  logItems=items;const ul=$('vlog');ul.textContent='';
+  if(!items.length){const li=document.createElement('li');li.textContent='Todavía no hay grabaciones.';ul.appendChild(li);return}
+  for(const e of items.slice().reverse().slice(0,30)){
+    const li=document.createElement('li');
+    const k=document.createElement('span');k.className='kind '+(e.k==='audio'?'a':'v');k.textContent=e.k==='audio'?'Audio':'Vídeo';
+    const t=document.createElement('span');t.className='when';
+    t.textContent=`${fmtDay(e.s)} ${new Date(e.s).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}`;
+    const d=document.createElement('span');d.className='dur';d.textContent=fmtDur(e.d)+(e.b?' · '+(e.b<1e6?Math.max(1,Math.round(e.b/1e3))+' KB':mb(e.b)):'')+(e.err?' · error al guardar':'');
+    const n=document.createElement('small');n.className='name';n.textContent=String(e.n||'');
+    li.append(k,t,d,n);ul.appendChild(li);
+  }
+}
+$('tsave').onclick=()=>{if(!vconn?.open)return;const u=$('tu').value.trim(),p=$('tp').value.trim();vconn.send({t:'turn',u,p});$('tu').value='';$('tp').value='';$('tstate').textContent='Guardando… el enlace se actualizará solo.'};
+$('renew').onclick=()=>{if(!vconn?.open)return;vconn.send({t:'renew'});vstatus('Cambiando código…')};
+function stopView(){clearInterval(mtick);clearTimeout(timer);clearTimeout(watch);timer=null;vcode=null;vfull=null;vst=null;vconn=null;if(vpeer){vpeer.destroy();vpeer=null}$('vv').srcObject=null;for(const id of ['vpanel','vlogp','vadv'])$(id).classList.add('hidden')}
 $('retry').onclick=()=>{const c=vfull||store.get('iation-view');if(c)startView(c)};
 $('sound').onclick=()=>{const v=$('vv');v.muted=!v.muted;v.play().catch(()=>{});$('sound').textContent=v.muted?'Escuchar':'Silenciar'};
 $('full').onclick=()=>{const s=$('vv').parentElement;(s.requestFullscreen||s.webkitRequestFullscreen||(()=>$('vv').webkitEnterFullscreen?.())).call(s)};
