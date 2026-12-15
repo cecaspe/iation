@@ -559,10 +559,11 @@ function startRec(kind,mode){
   if(kind==='audio'){const at=stream.getAudioTracks();if(!at.length){camErr='No hay micrófono: no se puede grabar audio.';push();camErr='';return false}src=new MediaStream(at);type=pickType(ATYPES);opts={audioBitsPerSecond:128000}}
   else{type=pickType(VTYPES);opts={videoBitsPerSecond:8000000,audioBitsPerSecond:128000}}
   const ext=type.includes('mp4')?(kind==='audio'?'.m4a':'.mp4'):'.webm';
-  const name='iation_'+(kind==='audio'?'audio_':'')+stamp(new Date())+ext;
+  const t0=Date.now(); // la misma hora para el nombre del archivo y el registro
+  const name='iation_'+(kind==='audio'?'audio_':'')+stamp(new Date(t0))+ext;
   let r;
   try{r=new MediaRecorder(src,{...opts,mimeType:type||undefined})}catch(e){camErr='No se pudo grabar: '+e.message;push();camErr='';return false}
-  rec=r;recKind=kind;recMode=mode;recName=name;recStart=Date.now();
+  rec=r;recKind=kind;recMode=mode;recName=name;recStart=t0;
   const entry={k:kind,m:mode,s:recStart,e:null,d:null,n:name,b:0,w:dir&&dirOk?'folder':'browser'};LOG.push(entry);logSave();
   const opened=(async()=>{
     if(dir&&dirOk){try{const fh=await dir.getFileHandle(name,{create:true});return await fh.createWritable()}catch(e){dirOk=false;showFolder()}}
