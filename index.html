@@ -45,6 +45,9 @@ input[type=range]{width:100%;accent-color:var(--ac);min-height:44px}
 .meter{position:relative;height:10px;background:#8883;border-radius:5px;overflow:hidden}
 .meter span{display:block;height:100%;width:0;background:var(--ac);transition:width .2s}
 .meter i{position:absolute;top:0;bottom:0;width:2px;background:var(--red)}
+.panel h3{margin:8px 0 0;font-size:17px}
+.ctl{display:grid;gap:8px}
+button:disabled,select:disabled,input:disabled{opacity:.5;cursor:default}
 #tu,#tp{font:inherit;font-size:16px;min-height:44px;padding:0 12px;border-radius:8px;border:1px solid #8886;background:var(--bg);color:var(--ink);flex:1 1 180px}
 .status{font-weight:600}
 </style>
@@ -62,15 +65,18 @@ input[type=range]{width:100%;accent-color:var(--ac);min-height:44px}
 
 <main id="cam" class="hidden">
   <video id="cv" class="off" autoplay playsinline muted></video>
-  <div class="state"><span id="live" class="pill hidden">EN EMISIÓN</span><span id="recdot" class="pill rec hidden">● GRABANDO</span><div id="cmsg">Pulsa «Empezar a emitir» y permite el acceso a la cámara. La imagen solo se ve desde el móvil.</div></div>
+  <div class="state"><span id="live" class="pill hidden">CÁMARA ENCENDIDA</span><span id="recdot" class="pill rec hidden">● GRABANDO</span><div id="cmsg">Pulsa «Activar iation en este ordenador». Después podrás controlarlo todo desde el móvil.</div></div>
   <div class="bar">
-    <button id="start" class="main">Empezar a emitir</button>
-    <button id="stop">Parar</button>
-    <select id="dev" aria-label="Cámara"></select>
-    <label><input type="checkbox" id="aud" checked> Enviar sonido</label>
+    <button id="arm" class="main">Activar iation en este ordenador</button>
+    <button id="disarm">Desactivar</button>
   </div>
-  <p class="status" id="cstatus">Sin emitir.</p>
+  <p class="status" id="cstatus">Desactivado.</p>
   <p id="cnote"></p>
+  <div class="panel">
+    <h2>Controles</h2>
+    <p><small>Son los mismos que verás en el móvil. Los cambios se ven al momento en los dos sitios.</small></p>
+    <div id="c-ctl" class="ctl"></div>
+  </div>
   <div class="panel">
     <h2>Abre esto en tu móvil</h2>
     <div class="share">
@@ -79,23 +85,15 @@ input[type=range]{width:100%;accent-color:var(--ac);min-height:44px}
         <p>Escanea el código QR con el móvil o envíate este enlace. Guárdalo: es el mismo cada vez.</p>
         <p><code id="link"></code></p>
         <div class="bar"><button id="copy">Copiar enlace</button><button id="renew">Cambiar código</button></div>
-        <p><small>Cualquiera que tenga este enlace puede ver la cámara. No lo compartas. «Cambiar código» deja sin acceso los enlaces antiguos.</small></p>
+        <p><small>Cualquiera que tenga este enlace puede ver y controlar la cámara. No lo compartas. «Cambiar código» deja sin acceso los enlaces antiguos.</small></p>
       </div>
     </div>
   </div>
   <div class="panel">
-    <h2>Grabar cuando haya movimiento</h2>
-    <p>Cuando la cámara detecta movimiento, graba un vídeo y lo guarda en la carpeta que elijas. Si eliges una carpeta de Google Drive en el ordenador, los vídeos te aparecerán en la app de Drive del móvil. Necesita Chrome o Edge en el ordenador.</p>
-    <div class="bar">
-      <button id="folder">Elegir carpeta</button>
-      <label><input type="checkbox" id="rec"> Grabar al detectar movimiento</label>
-    </div>
+    <h2>Carpeta de grabaciones</h2>
+    <p>Los vídeos y audios se guardan en esta carpeta. Si eliges una carpeta de Google Drive, te aparecerán en la app de Drive del móvil. Necesita Chrome o Edge en el ordenador.</p>
+    <div class="bar"><button id="folder">Elegir carpeta</button></div>
     <p id="fname">Ninguna carpeta elegida.</p>
-    <label for="sens">Sensibilidad: <b id="sensv"></b></label>
-    <input type="range" id="sens" min="1" max="10" step="1" value="6">
-    <small>Movimiento ahora. Graba cuando la barra pasa la raya roja: si graba sin motivo, baja la sensibilidad; si no graba al perro, súbela.</small>
-    <div class="meter" aria-hidden="true"><span id="lvl"></span><i id="thr"></i></div>
-    <p class="status" id="rstate">Grabación por movimiento desactivada.</p>
   </div>
   <div class="panel">
     <h2>Si no conecta fuera de casa</h2>
@@ -110,20 +108,24 @@ input[type=range]{width:100%;accent-color:var(--ac);min-height:44px}
   </div>
   <div class="panel">
     <h2>Para que funcione todo el día</h2>
-    <p>Deja esta pestaña abierta y el ordenador enchufado. Desactiva la suspensión del ordenador en su configuración de energía. La pantalla puede apagarse, pero el ordenador no debe dormirse.</p>
+    <p>Deja esta pestaña abierta y el ordenador enchufado. Desactiva la suspensión del ordenador en su configuración de energía. La pantalla puede apagarse, pero el ordenador no debe dormirse. Si el navegador se reinicia, iation se vuelve a activar solo al abrirlo; haz un clic en la página para que pueda volver a guardar en la carpeta.</p>
   </div>
 </main>
 
 <main id="view" class="hidden">
   <div class="stage"><video id="vv" autoplay playsinline muted></video><div id="vmsg" class="msg">Conectando con la cámara…</div></div>
   <div class="bar">
-    <button id="sound" class="main">Activar sonido</button>
+    <button id="sound" class="main">Escuchar</button>
     <button id="snap">Hacer foto</button>
     <button id="full">Pantalla completa</button>
     <button id="retry">Reconectar</button>
   </div>
   <p class="status" id="vstatus"></p>
   <p id="usage"></p>
+  <div class="panel hidden" id="vpanel">
+    <h2>Controles de la cámara</h2>
+    <div id="v-ctl" class="ctl"></div>
+  </div>
   <div id="shots"></div>
   <div class="panel hidden" id="askcode">
     <h2>Código de la cámara</h2>
@@ -146,86 +148,224 @@ const dec=x=>{try{return JSON.parse(decodeURIComponent(escape(atob(x.replace(/-/
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 const newCode=()=>{const a='abcdefghijkmnpqrstuvwxyz23456789';return [...crypto.getRandomValues(new Uint8Array(16))].map(x=>a[x%a.length]).join('')};
 const base=()=>location.origin+location.pathname;
+const TH=[0,.08,.05,.035,.025,.017,.012,.008,.005,.003,.0015];
+const thrPct=s=>Math.min(100,TH[s]*1000);
+
+/* ---------- controles (mismos en ordenador y móvil) ---------- */
+function ctlHTML(x){return `
+  <div class="bar"><button id="${x}-cam" class="main">Encender cámara</button><select id="${x}-dev" aria-label="Cámara"></select>
+  <label><input type="checkbox" id="${x}-sound"> Enviar sonido al móvil</label></div>
+  <h3>Vídeo cuando haya movimiento</h3>
+  <label><input type="checkbox" id="${x}-motion"> Grabar vídeo al detectar movimiento</label>
+  <label for="${x}-sens">Sensibilidad al movimiento: <b id="${x}-sensv"></b></label>
+  <input type="range" id="${x}-sens" min="1" max="10" step="1">
+  <div class="meter" aria-hidden="true"><span id="${x}-mlvl"></span><i id="${x}-mthr"></i></div>
+  <h3>Solo audio cuando haya ruido</h3>
+  <label><input type="checkbox" id="${x}-audio"> Grabar audio si hay ruido y no hay movimiento</label>
+  <label for="${x}-alev">Límite de ruido: <b id="${x}-alevv"></b></label>
+  <input type="range" id="${x}-alev" min="1" max="100" step="1">
+  <div class="meter" aria-hidden="true"><span id="${x}-alvl"></span><i id="${x}-athr"></i></div>
+  <small>Las barras muestran el movimiento y el ruido de ahora mismo; se graba cuando pasan la raya roja. Si graba sin motivo, baja la sensibilidad o sube el límite.</small>
+  <p class="status" id="${x}-state"></p>`}
+$('c-ctl').innerHTML=ctlHTML('c');$('v-ctl').innerHTML=ctlHTML('v');
+function bindCtl(x,cur,send){
+  $(x+'-cam').onclick=()=>send({camOn:!cur().camOn});
+  $(x+'-dev').onchange=e=>send({dev:e.target.value});
+  for(const k of ['sound','motion','audio'])$(x+'-'+k).onchange=e=>send({[k]:e.target.checked});
+  $(x+'-sens').oninput=e=>{$(x+'-sensv').textContent=e.target.value;$(x+'-mthr').style.left=thrPct(+e.target.value)+'%'};
+  $(x+'-sens').onchange=e=>send({sens:+e.target.value});
+  $(x+'-alev').oninput=e=>{$(x+'-alevv').textContent=e.target.value;$(x+'-athr').style.left=e.target.value+'%'};
+  $(x+'-alev').onchange=e=>send({alev:+e.target.value});
+}
+function renderCtl(x,st,enabled){
+  for(const el of $(x+'-ctl').querySelectorAll('button,select,input'))el.disabled=!enabled;
+  $(x+'-cam').textContent=st.camOn?'Apagar cámara':'Encender cámara';
+  $(x+'-cam').classList.toggle('main',!st.camOn);
+  const sel=$(x+'-dev'),list=st.devices||[];
+  if(sel.dataset.k!==JSON.stringify(list)){sel.dataset.k=JSON.stringify(list);sel.textContent='';
+    const o=document.createElement('option');o.value='';o.textContent='Cámara principal';sel.appendChild(o);
+    list.forEach((d,i)=>{const o=document.createElement('option');o.value=d.id;o.textContent=d.label||('Cámara '+(i+1));sel.appendChild(o)})}
+  sel.value=st.dev||'';
+  for(const k of ['sound','motion','audio'])$(x+'-'+k).checked=!!st[k];
+  if(document.activeElement!==$(x+'-sens')){$(x+'-sens').value=st.sens;$(x+'-sensv').textContent=st.sens;$(x+'-mthr').style.left=thrPct(st.sens)+'%'}
+  if(document.activeElement!==$(x+'-alev')){$(x+'-alev').value=st.alev;$(x+'-alevv').textContent=st.alev;$(x+'-athr').style.left=st.alev+'%'}
+  $(x+'-mlvl').style.width=Math.min(100,(st.mlvl||0)*1000)+'%';
+  $(x+'-alvl').style.width=Math.min(100,st.alvl||0)+'%';
+  $(x+'-state').textContent=st.info||'';
+}
 
 /* ---------- routing ---------- */
 function show(id){for(const s of ['home','cam','view'])$(s).classList.toggle('hidden',s!==id)}
 function route(){
   const h=location.hash.slice(1);
   if(h.startsWith('ver-')){const c=h.slice(4);store.set('iation-view',c);show('view');startView(c)}
-  else if(h==='camara'){show('cam');renderShare()}
+  else if(h==='camara'){stopView();show('cam');renderShare();if(store.get('iation-armed')==='1'&&!armed)arm(false)}
+  else if(h===''&&store.get('iation-armed')==='1'){location.hash='camara'}
   else{stopView();show('home')}
 }
 $('go-cam').onclick=()=>{location.hash='camara'};
 $('go-view').onclick=()=>{const c=store.get('iation-view');if(c)location.hash='ver-'+c;else{show('view');$('askcode').classList.remove('hidden');$('vmsg').textContent='Falta el enlace de la cámara.'}};
-$('home-link').onclick=e=>{e.preventDefault();location.hash=''};
+$('home-link').onclick=e=>{e.preventDefault();if(armed)disarm();store.set('iation-armed','0');location.hash='';show('home')};
 addEventListener('hashchange',route);
 
-/* ---------- camera (sender) ---------- */
+/* =============== ORDENADOR (cámara) =============== */
 let camCode=store.get('iation-code');
 if(!camCode){camCode=newCode();store.set('iation-code',camCode)}
-let stream=null,peer=null,wake=null;const viewers=new Set();
 let camTurn=null;try{camTurn=JSON.parse(store.get('iation-turn')||'null')}catch(e){}
+const DEF={camOn:true,sound:true,dev:'',motion:false,sens:6,audio:false,alev:50};
+let S={...DEF};
+try{Object.assign(S,JSON.parse(store.get('iation-settings')||'{}'))}catch(e){}
+if(store.get('iation-settings')===null){if(store.get('iation-rec')==='1')S.motion=true;if(store.get('iation-sens'))S.sens=+store.get('iation-sens')}
+let armed=false,stream=null,peer=null,wake=null,camErr='',devices=[];
+const V=new Map(); // móviles conectados: id -> {conn, call, watch}
+const saveS=()=>store.set('iation-settings',JSON.stringify(S));
+const needAudio=s=>s.sound||s.audio;
+function clean(p){
+  const o={};
+  for(const k of ['camOn','sound','motion','audio'])if(k in p)o[k]=!!p[k];
+  if('sens' in p)o.sens=Math.max(1,Math.min(10,Math.round(+p.sens)||6));
+  if('alev' in p)o.alev=Math.max(1,Math.min(100,Math.round(+p.alev)||50));
+  if('dev' in p)o.dev=typeof p.dev==='string'&&(p.dev===''||devices.some(d=>d.id===p.dev))?p.dev:'';
+  return o;
+}
+async function setS(patch,local){
+  patch=clean(patch);
+  const old={...S};Object.assign(S,patch);saveS();
+  if(local&&(S.motion||S.audio)&&!dirOk)await (dir?ensureFolder(true):pickFolder());
+  if(local)resumeAudio();
+  if(armed){
+    if(old.camOn!==S.camOn||(S.camOn&&(old.dev!==S.dev||needAudio(old)!==needAudio(S)))){if(S.camOn)await startStream();else stopStream()}
+    else if(old.sound!==S.sound)recallAll();
+    if(!S.motion&&recKind==='video')stopRec();
+    if(!S.audio&&recKind==='audio')stopRec();
+  }
+  push();
+}
+bindCtl('c',()=>S,p=>setS(p,true));
+
 function viewLink(){return base()+'#ver-'+camCode+(camTurn?'~'+enc(camTurn):'')}
 function fillTurn(){$('tu').value=camTurn?.u||'';$('tp').value=camTurn?.p||'';$('tstate').textContent=camTurn?'Retransmisión activada.':'Sin retransmisión: puede no conectar con datos móviles.'}
-$('tsave').onclick=()=>{const u=$('tu').value.trim(),pw=$('tp').value.trim();camTurn=u&&pw?{u,p:pw}:null;camTurn?store.set('iation-turn',JSON.stringify(camTurn)):store.set('iation-turn','');fillTurn();renderShare();if(stream)startCam();$('tstate').textContent+=' Vuelve a escanear el QR o abrir el enlace nuevo en el móvil.'};
+$('tsave').onclick=()=>{const u=$('tu').value.trim(),pw=$('tp').value.trim();camTurn=u&&pw?{u,p:pw}:null;store.set('iation-turn',camTurn?JSON.stringify(camTurn):'');renderShare();if(armed)reopenPeer();$('tstate').textContent+=' Vuelve a escanear el QR o abrir el enlace nuevo en el móvil.'};
 function renderShare(){
   $('link').textContent=viewLink();
   try{const q=qrcode(0,'M');q.addData(viewLink());q.make();$('qr').innerHTML=q.createSvgTag({cellSize:4,margin:2,scalable:true})}catch(e){$('qr').textContent=''}
-  listDevices();fillTurn();
+  fillTurn();listDevices();push();
 }
 async function listDevices(){
-  try{
-    const cams=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');
-    const cur=$('dev').value;$('dev').textContent='';
-    cams.forEach((c,i)=>{const o=document.createElement('option');o.value=c.deviceId;o.textContent=c.label||('Cámara '+(i+1));$('dev').appendChild(o)});
-    if(cur)$('dev').value=cur;
-  }catch(e){}
+  try{devices=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'&&d.deviceId).map(d=>({id:d.deviceId,label:d.label}))}catch(e){}
 }
-function cstatus(t){$('cstatus').textContent=t}
-function updateCount(){
-  if(!peer)return;
-  cstatus(peer.open?(viewers.size?`Emitiendo. ${viewers.size===1?'1 persona mirando':viewers.size+' personas mirando'}.`:'Emitiendo. Nadie mirando ahora mismo.'):'Conectando…');
-}
-async function startCam(){
-  stopCam(true);
-  if($('rec').checked)await ensureFolder(true);
-  if(!navigator.mediaDevices?.getUserMedia){$('cmsg').textContent='Este navegador no permite usar la cámara.';return}
-  try{
-    const d=$('dev').value;
-    stream=await navigator.mediaDevices.getUserMedia({video:d?{deviceId:{exact:d}}:{width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}},audio:$('aud').checked});
-  }catch(e){$('cmsg').style.display='block';$('cmsg').textContent='No se pudo usar la cámara: '+(e.name==='NotAllowedError'?'permiso denegado.':e.name==='NotFoundError'?'no hay ninguna cámara.':e.message);return}
-  $('cv').srcObject=stream;$('cmsg').style.display='none';$('live').classList.remove('hidden');
-  listDevices();
-  try{wake=await navigator.wakeLock?.request('screen')}catch(e){}
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(viewLink());$('copy').textContent='Copiado'}catch(e){$('copy').textContent='Cópialo a mano'}setTimeout(()=>$('copy').textContent='Copiar enlace',2000)};
+$('renew').onclick=()=>{camCode=newCode();store.set('iation-code',camCode);renderShare();if(armed)reopenPeer()};
+
+/* activar / desactivar */
+async function arm(gesture){
+  armed=true;store.set('iation-armed','1');
+  if(gesture){resumeAudio();if(S.motion||S.audio)await ensureFolder(true)}else ensureFolder(false);
   openPeer();
-  motionStart();
+  try{wake=await navigator.wakeLock?.request('screen')}catch(e){}
+  if(S.camOn)await startStream();
+  push();
 }
+function disarm(){
+  armed=false;store.set('iation-armed','0');
+  stopStream();
+  if(peer){peer.destroy();peer=null}V.clear();
+  try{wake?.release()}catch(e){}wake=null;
+  push();
+}
+$('arm').onclick=()=>{if(armed)push();else arm(true)};
+$('disarm').onclick=disarm;
+/* tras reabrir el navegador: un clic en la página devuelve el permiso de carpeta y el audio */
+document.addEventListener('pointerdown',()=>{if(!armed)return;resumeAudio();if((S.motion||S.audio)&&dir&&!dirOk)ensureFolder(true)},true);
+document.addEventListener('visibilitychange',async()=>{if(armed&&document.visibilityState==='visible'&&!wake){try{wake=await navigator.wakeLock?.request('screen')}catch(e){}}});
+
+/* cámara y micrófono */
+async function startStream(){
+  stopStream(true);camErr='';push();
+  if(!navigator.mediaDevices?.getUserMedia){camErr='Este navegador no permite usar la cámara.';return push()}
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:S.dev?{deviceId:{exact:S.dev},width:{ideal:1920},height:{ideal:1080}}:{width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}},audio:needAudio(S)});
+  }catch(e){
+    stream=null;camErr='No se pudo usar la cámara: '+(e.name==='NotAllowedError'?'permiso denegado (haz clic en la página del ordenador y vuelve a intentarlo).':e.name==='NotFoundError'||e.name==='OverconstrainedError'?'no se encuentra esa cámara.':e.message);
+    return push();
+  }
+  $('cv').srcObject=stream;
+  await listDevices();
+  setupAudio();motionStart();recallAll();push();
+}
+function stopStream(quiet){
+  motionStop();
+  for(const v of V.values()){v.call?.close();v.call=null}
+  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
+  $('cv').srcObject=null;an=null;
+  if(!quiet)push();
+}
+
+/* conexión con los móviles */
 function openPeer(){
-  if(typeof Peer==='undefined'){cstatus('No se pudo cargar la conexión. Revisa internet y recarga la página.');return}
-  cstatus('Conectando…');
-  peer=new Peer(PREFIX+camCode,cfg(camTurn));
-  const p=peer;
-  p.on('open',updateCount);
+  if(typeof Peer==='undefined'){camErr='No se pudo cargar la conexión. Revisa internet y recarga la página.';return push()}
+  const p=peer=new Peer(PREFIX+camCode,cfg(camTurn));
+  p.on('open',push);
   p.on('connection',conn=>{
-    cstatus('Alguien está intentando conectar…');
-    const t=setTimeout(()=>{if(!conn.open){updateCount();$('cnote').textContent='Un móvil intentó conectar pero la red no dejó abrir la conexión. Prueba con el móvil en otra red.'}},25000);
-    conn.on('open',()=>{clearTimeout(t);$('cnote').textContent='';
-      if(!stream)return conn.close();
-      const call=p.call(conn.peer,stream);
-      saver(call);
-      viewers.add(conn.peer);updateCount();
-      const gone=()=>{viewers.delete(conn.peer);updateCount()};
-      call.on('close',gone);conn.on('close',()=>{gone();call.close()});
-      call.on('error',gone);
-    });
+    $('cnote').textContent='Un móvil está intentando conectar…';
+    const t=setTimeout(()=>{if(!conn.open)$('cnote').textContent='Un móvil intentó conectar pero la red no dejó abrir la conexión. Revisa la retransmisión.'},25000);
+    conn.on('open',()=>{clearTimeout(t);$('cnote').textContent='';V.set(conn.peer,{conn,call:null,watch:false});push()});
+    conn.on('data',m=>onMsg(conn.peer,m));
+    conn.on('close',()=>{const v=V.get(conn.peer);if(v&&v.conn===conn){v.call?.close();V.delete(conn.peer)}push()});
   });
-  p.on('disconnected',()=>{cstatus('Conexión perdida. Reconectando…');setTimeout(()=>{if(peer===p&&!p.destroyed)p.reconnect()},3000)});
+  p.on('disconnected',()=>{push();setTimeout(()=>{if(peer===p&&!p.destroyed)p.reconnect()},3000)});
   p.on('error',e=>{
-    if(e.type==='unavailable-id'){cstatus('Esta cámara ya está emitiendo en otra pestaña. Ciérrala o espera un minuto y vuelve a pulsar «Empezar a emitir».');p.destroy();if(peer===p)peer=null;setTimeout(()=>{if(stream&&!peer)openPeer()},20000)}
-    else if(['network','server-error','socket-error','socket-closed'].includes(e.type)){cstatus('Sin conexión. Reintentando…');p.destroy();if(peer===p)peer=null;setTimeout(()=>{if(stream&&!peer)openPeer()},5000)}
+    if(e.type==='unavailable-id'){camErr='iation ya está activo en otra pestaña o en otro ordenador. Ciérralo; se reintentará en 20 segundos.';p.destroy();if(peer===p)peer=null;push();setTimeout(()=>{if(armed&&!peer)openPeer()},20000)}
+    else if(['network','server-error','socket-error','socket-closed'].includes(e.type)){p.destroy();if(peer===p)peer=null;push();setTimeout(()=>{if(armed&&!peer)openPeer()},5000)}
   });
 }
-/* Ahorro: si la conexión pasa por la retransmisión de Metered, limitar la calidad del directo */
+function reopenPeer(){if(peer){peer.destroy();peer=null}V.clear();openPeer()}
+function onMsg(id,m){
+  const v=V.get(id);if(!v||!m||typeof m!=='object')return;
+  if(m.t==='watch'){v.watch=!!m.on;if(v.watch)callViewer(id);else{v.call?.close();v.call=null}}
+  else if(m.t==='set'&&m.p&&typeof m.p==='object')setS(m.p,false);
+}
+const sendStream=()=>S.sound?stream:new MediaStream(stream.getVideoTracks());
+function callViewer(id){
+  const v=V.get(id);if(!v||!v.watch||!stream||!peer)return;
+  v.call?.close();
+  const call=peer.call(id,sendStream());v.call=call;saver(call);
+  call.on('close',()=>{if(v.call===call)v.call=null});
+}
+function recallAll(){for(const id of V.keys())callViewer(id)}
+
+/* estado: se muestra aquí y se envía a los móviles */
+function infoText(){
+  if(!armed)return 'Desactivado.';
+  if(!S.camOn)return 'Cámara apagada. El ordenador sigue conectado esperando órdenes.';
+  if(camErr)return camErr;
+  if(!stream)return 'Encendiendo la cámara…';
+  const want=S.motion||S.audio;
+  if(want&&!window.showDirectoryPicker)return 'Este navegador no puede guardar en una carpeta: usa Chrome o Edge en el ordenador.';
+  if(want&&!dir)return 'Falta elegir la carpeta de grabaciones en el ordenador.';
+  if(want&&!dirOk)return 'La carpeta necesita permiso: haz un clic en la página de iation del ordenador.';
+  let extra='';
+  if(S.audio&&!stream.getAudioTracks().length)extra=' No hay micrófono: no se puede grabar audio.';
+  else if(S.audio&&actx&&actx.state!=='running')extra=' El audio está en pausa: haz un clic en la página de iation del ordenador.';
+  const r=recKind==='video'?'Grabando vídeo (hay movimiento).':recKind==='audio'?'Grabando audio (hay ruido).':want?'Vigilando.':'Cámara encendida. Grabación automática desactivada.';
+  return r+extra+(saved?` Guardados desde que se activó: ${saved}.`:'')+(want&&dir?` Carpeta: ${dir.name}.`:'');
+}
+function snapshot(){return{t:'state',armed,camOn:S.camOn,on:!!stream,sound:S.sound,dev:S.dev,devices,motion:S.motion,sens:S.sens,audio:S.audio,alev:S.alev,mlvl,alvl,rec:recKind,info:infoText(),viewers:V.size}}
+let lastPush=0;
+function push(){
+  lastPush=Date.now();
+  const st=snapshot();
+  renderCtl('c',st,armed);
+  $('live').classList.toggle('hidden',!stream);
+  $('recdot').classList.toggle('hidden',!recKind);
+  $('recdot').textContent=recKind==='audio'?'● GRABANDO AUDIO':'● GRABANDO';
+  $('cmsg').textContent=armed?(stream?'La imagen solo se ve desde el móvil.':S.camOn?'':'Cámara apagada.'):'Pulsa «Activar iation en este ordenador». Después podrás controlarlo todo desde el móvil.';
+  $('cstatus').textContent=!armed?'Desactivado.':!peer||!peer.open?'Conectando…':V.size?`Activo. ${V.size===1?'1 móvil conectado':V.size+' móviles conectados'}.`:'Activo. Ningún móvil conectado ahora mismo.';
+  $('arm').disabled=armed;$('disarm').disabled=!armed;
+  for(const v of V.values())if(v.conn.open)try{v.conn.send(st)}catch(e){}
+}
+
+/* ahorro: si la conexión pasa por la retransmisión de Metered, limitar la calidad del directo */
 const RELAY_KBPS=900;
 async function relayInfo(pc){
   const st=await pc.getStats();let pair=null;const c={};
@@ -239,70 +379,57 @@ function saver(call){
   const t=setInterval(async()=>{
     const pc=call.peerConnection;if(!pc||pc.connectionState==='closed'){clearInterval(t);return}
     const i=await relayInfo(pc).catch(()=>null);if(!i||done)return;
-    done=true;
+    done=true;clearInterval(t);
     if(i.relay)for(const sd of pc.getSenders()){if(sd.track?.kind!=='video')continue;const pr=sd.getParameters();if(!pr.encodings?.length)pr.encodings=[{}];pr.encodings[0].maxBitrate=RELAY_KBPS*1000;sd.setParameters(pr).catch(()=>{})}
   },3000);
 }
-function stopCam(quiet){
-  motionStop();
-  if(peer){peer.destroy();peer=null}
-  viewers.clear();
-  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
-  $('cv').srcObject=null;$('live').classList.add('hidden');
-  try{wake?.release()}catch(e){}wake=null;
-  if(!quiet){$('cmsg').style.display='block';$('cmsg').textContent='Emisión parada.';cstatus('Sin emitir.')}
-}
-$('start').onclick=startCam;
-$('stop').onclick=()=>stopCam(false);
-$('dev').onchange=()=>{if(stream)startCam()};
-$('aud').onchange=()=>{if(stream)startCam()};
-$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(viewLink());$('copy').textContent='Copiado'}catch(e){$('copy').textContent='Cópialo a mano'}setTimeout(()=>$('copy').textContent='Copiar enlace',2000)};
-$('renew').onclick=()=>{camCode=newCode();store.set('iation-code',camCode);renderShare();if(stream)startCam()};
-document.addEventListener('visibilitychange',async()=>{if(stream&&document.visibilityState==='visible'&&!wake){try{wake=await navigator.wakeLock?.request('screen')}catch(e){}}});
 
-/* ---------- grabación por movimiento ---------- */
+/* carpeta */
 const idb=(mode,fn)=>new Promise((ok,ko)=>{try{const r=indexedDB.open('iation',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>{const tx=r.result.transaction('kv',mode);const q=fn(tx.objectStore('kv'));tx.oncomplete=()=>ok(q&&q.result);tx.onerror=()=>ko(tx.error)};r.onerror=()=>ko(r.error)}catch(e){ko(e)}});
-let dir=null,dirOk=false,mtimer=null,prev=null,hits=0,lastMove=0,rec=null,recFile=null,recStart=0,saved=0,chain=Promise.resolve();
-const mc=document.createElement('canvas');mc.width=160;mc.height=90;const mx=mc.getContext('2d',{willReadFrequently:true});
-const QUIET_MS=10000,MAX_MS=5*60*1000;
-const sensVal=()=>+$('sens').value;
-const threshold=()=>[0,.08,.05,.035,.025,.017,.012,.008,.005,.003,.0015][sensVal()];
-function rstate(t){$('rstate').textContent=t}
-$('sensv').textContent=store.get('iation-sens')||'6';$('sens').value=$('sensv').textContent;
-$('sens').oninput=()=>{$('sensv').textContent=$('sens').value;store.set('iation-sens',$('sens').value);$('thr').style.left=Math.min(100,threshold()*1000)+'%'};
-$('thr').style.left=Math.min(100,threshold()*1000)+'%';
-$('rec').checked=store.get('iation-rec')==='1';
-$('rec').onchange=async()=>{store.set('iation-rec',$('rec').checked?'1':'0');if($('rec').checked&&!dirOk)await pickFolder();idleState()};
-function idleState(){
-  if(!$('rec').checked)return rstate('Grabación por movimiento desactivada.');
-  if(!window.showDirectoryPicker)return rstate('Este navegador no puede guardar vídeos en una carpeta. Abre iation con Chrome o Edge en el ordenador.');
-  if(!dirOk)return rstate('Elige una carpeta para guardar los vídeos.');
-  if(!stream)return rstate('Listo. Empezará a vigilar cuando pulses «Empezar a emitir».');
-  if(!rec)rstate('Vigilando. Sin movimiento.'+(saved?` Vídeos guardados en esta sesión: ${saved}.`:''));
-}
+let dir=null,dirOk=false;
+function showFolder(){$('fname').textContent=!dir?'Ninguna carpeta elegida.':'Carpeta: '+dir.name+(dirOk?'':' (necesita permiso: haz un clic en esta página)')}
 async function pickFolder(){
-  if(!window.showDirectoryPicker){idleState();return}
-  try{dir=await showDirectoryPicker({id:'iation',mode:'readwrite'});dirOk=true;await idb('readwrite',st=>st.put(dir,'dir'));$('fname').textContent='Carpeta: '+dir.name}
-  catch(e){if(e.name!=='AbortError')rstate('No se pudo usar esa carpeta: '+e.message)}
-  idleState();
+  if(!window.showDirectoryPicker){push();return}
+  try{dir=await showDirectoryPicker({id:'iation',mode:'readwrite'});dirOk=true;await idb('readwrite',st=>st.put(dir,'dir'))}
+  catch(e){if(e.name!=='AbortError')$('fname').textContent='No se pudo usar esa carpeta: '+e.message}
+  showFolder();push();
 }
 $('folder').onclick=pickFolder;
 async function ensureFolder(ask){
   if(!dir){try{dir=await idb('readonly',st=>st.get('dir'))}catch(e){}}
-  if(!dir){dirOk=false;$('fname').textContent='Ninguna carpeta elegida.';return idleState()}
-  $('fname').textContent='Carpeta: '+dir.name;
-  let st='granted';
-  try{st=await dir.queryPermission?.({mode:'readwrite'})??'granted';if(st!=='granted'&&ask)st=await dir.requestPermission({mode:'readwrite'})}catch(e){st='denied'}
-  dirOk=st==='granted';
-  if(!dirOk)$('fname').textContent='Carpeta: '+dir.name+' (pulsa «Empezar a emitir» o «Elegir carpeta» para dar permiso otra vez)';
-  idleState();
+  if(dir){
+    let st='granted';
+    try{st=await dir.queryPermission?.({mode:'readwrite'})??'granted';if(st!=='granted'&&ask)st=await dir.requestPermission({mode:'readwrite'})}catch(e){st='denied'}
+    dirOk=st==='granted';
+  }else dirOk=false;
+  showFolder();push();
 }
-let ticker=null,ic=null,busy=false;
-function motionStart(){motionStop();prev=null;hits=0;
+
+/* micrófono: nivel de ruido */
+let actx=null,an=null,abuf=null;
+function resumeAudio(){try{if(!actx)actx=new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume().then(push,()=>{})}catch(e){}}
+function setupAudio(){
+  an=null;const at=stream?.getAudioTracks()||[];if(!at.length)return;
+  resumeAudio();if(!actx)return;
+  try{const src=actx.createMediaStreamSource(new MediaStream(at));an=actx.createAnalyser();an.fftSize=2048;abuf=new Float32Array(an.fftSize);src.connect(an)}catch(e){an=null}
+}
+function audioLevel(){
+  if(!an||actx.state!=='running')return 0;
+  an.getFloatTimeDomainData(abuf);let s=0;for(const x of abuf)s+=x*x;
+  const db=20*Math.log10(Math.sqrt(s/abuf.length)+1e-9);
+  return Math.max(0,Math.min(100,(db+70)/60*100)); // -70 dB → 0, -10 dB → 100
+}
+
+/* vigilancia: movimiento + ruido */
+let ticker=null,mtimer=null,ic=null,busy=false,prev=null,hits=0,ahits=0,lastMove=0,lastLoud=0,mlvl=0,alvl=0;
+const mc=document.createElement('canvas');mc.width=160;mc.height=90;const mx=mc.getContext('2d',{willReadFrequently:true});
+const QUIET_MS=10000,MAX_MS=5*60*1000;
+function motionStart(){
+  motionStop();prev=null;hits=0;ahits=0;
   try{ic=window.ImageCapture?new ImageCapture(stream.getVideoTracks()[0]):null}catch(e){ic=null}
   try{ticker=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),250)'],{type:'text/javascript'})));ticker.onmessage=tick}catch(e){mtimer=setInterval(tick,250)}
-  idleState()}
-function motionStop(){clearInterval(mtimer);mtimer=null;if(ticker){ticker.terminate();ticker=null}ic=null;prev=null;stopRec();$('lvl').style.width='0'}
+}
+function motionStop(){clearInterval(mtimer);mtimer=null;if(ticker){ticker.terminate();ticker=null}ic=null;prev=null;mlvl=0;alvl=0;stopRec()}
 async function tick(){
   if(busy||!stream)return;busy=true;
   try{
@@ -310,87 +437,114 @@ async function tick(){
     else{const v=$('cv');if(!v.videoWidth)return;mx.drawImage(v,0,0,160,90)}
   }catch(e){const v=$('cv');if(!v.videoWidth)return;mx.drawImage(v,0,0,160,90)}
   finally{busy=false}
+  if(!stream)return;
   const d=mx.getImageData(0,0,160,90).data,n=160*90,g=new Uint8Array(n);let sum=0;
   for(let i=0;i<n;i++){const y=(d[i*4]*77+d[i*4+1]*150+d[i*4+2]*29)>>8;g[i]=y;sum+=y}
+  let moving=false;
   if(prev){
     let psum=0;for(let i=0;i<n;i++)psum+=prev[i];
     const shift=(sum-psum)/n;let changed=0;
     for(let i=0;i<n;i++)if(Math.abs(g[i]-prev[i]-shift)>14)changed++;
-    const frac=changed/n;
-    $('lvl').style.width=Math.min(100,frac*1000)+'%';
-    const moving=frac>threshold()&&Math.abs(shift)<40;
-    hits=moving?hits+1:0;
-    const now=Date.now();
-    if(hits>=2)lastMove=now;
-    if($('rec').checked&&dirOk){
-      if(!rec&&hits>=2)startRec();
-      else if(rec&&(now-lastMove>QUIET_MS))stopRec();
-      else if(rec&&now-recStart>MAX_MS){stopRec();if(hits>=1)startRec()}
-    }else if(rec)stopRec();
+    mlvl=changed/n;
+    moving=mlvl>TH[S.sens]&&Math.abs(shift)<40;
   }
   prev=g;
+  alvl=audioLevel();
+  hits=moving?hits+1:0;
+  ahits=alvl>S.alev?ahits+1:0;
+  const now=Date.now();
+  if(hits>=2)lastMove=now;
+  if(ahits>=2)lastLoud=now;
+  const ok=dirOk&&!!dir;
+  if(recKind==='video'){
+    if(!S.motion||!ok||now-lastMove>QUIET_MS)stopRec();
+    else if(now-recStart>MAX_MS){stopRec();startRec('video')}
+  }else if(recKind==='audio'){
+    if(S.motion&&ok&&hits>=2){stopRec();startRec('video')}
+    else if(!S.audio||!ok||now-lastLoud>QUIET_MS)stopRec();
+    else if(now-recStart>MAX_MS){stopRec();startRec('audio')}
+  }else if(ok){
+    if(S.motion&&hits>=2)startRec('video');
+    else if(S.audio&&ahits>=2&&now-lastMove>QUIET_MS)startRec('audio');
+  }
+  if(now-lastPush>1000)push();
 }
-function pickType(){for(const t of['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4;codecs=avc1,opus','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'])if(MediaRecorder.isTypeSupported(t))return t;return''}
+
+/* grabación */
+let rec=null,recKind=null,recStart=0,saved=0,chain=Promise.resolve();
+const VTYPES=['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4;codecs=avc1,opus','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
+const ATYPES=['audio/mp4;codecs=mp4a.40.2','audio/mp4','audio/webm;codecs=opus','audio/webm'];
+const pickType=l=>l.find(t=>MediaRecorder.isTypeSupported(t))||'';
 const pad=n=>String(n).padStart(2,'0');
-function stamp(d){return`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}_${pad(d.getHours())}-${pad(d.getMinutes())}-${pad(d.getSeconds())}`}
-async function startRec(){
-  if(rec||!stream||!dir)return;
-  const type=pickType();
-  const name='iation_'+stamp(new Date())+(type.includes('mp4')?'.mp4':'.webm');
+const stamp=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}_${pad(d.getHours())}-${pad(d.getMinutes())}-${pad(d.getSeconds())}`;
+function startRec(kind){
+  if(rec||!stream||!dir||!dirOk)return;
+  let src=stream,type,opts;
+  if(kind==='audio'){const at=stream.getAudioTracks();if(!at.length)return;src=new MediaStream(at);type=pickType(ATYPES);opts={audioBitsPerSecond:128000}}
+  else{type=pickType(VTYPES);opts={videoBitsPerSecond:8000000,audioBitsPerSecond:128000}}
+  const ext=type.includes('mp4')?(kind==='audio'?'.m4a':'.mp4'):'.webm';
+  const name='iation_'+(kind==='audio'?'audio_':'')+stamp(new Date())+ext;
   let r;
-  try{r=new MediaRecorder(stream,{mimeType:type||undefined,videoBitsPerSecond:8000000,audioBitsPerSecond:128000})}catch(e){rstate('No se pudo grabar: '+e.message);return}
-  rec=r;recStart=Date.now();lastMove=recStart;
-  $('recdot').classList.remove('hidden');rstate('Movimiento detectado. Grabando '+name+'…');
-  let w=null;
-  const opened=(async()=>{const fh=await dir.getFileHandle(name,{create:true});w=await fh.createWritable();return w})();
-  opened.catch(e=>{rstate('No se pudo escribir en la carpeta: '+e.message);dirOk=false;stopRec()});
+  try{r=new MediaRecorder(src,{...opts,mimeType:type||undefined})}catch(e){camErr='No se pudo grabar: '+e.message;return push()}
+  rec=r;recKind=kind;recStart=Date.now();
+  const opened=(async()=>{const fh=await dir.getFileHandle(name,{create:true});return fh.createWritable()})();
+  opened.catch(e=>{dirOk=false;showFolder();stopRec()});
   r.ondataavailable=e=>{if(e.data.size)chain=chain.then(()=>opened).then(w=>w.write(e.data)).catch(()=>{})};
-  r.onstop=()=>{chain=chain.then(()=>opened).then(w=>w.close()).then(()=>{saved++;idleState();if(!rec)rstate(`Guardado ${name}. Vídeos guardados en esta sesión: ${saved}.`)}).catch(e=>rstate('Error al guardar '+name+': '+e.message))};
+  r.onstop=()=>{chain=chain.then(()=>opened).then(w=>w.close()).then(()=>{saved++;push()}).catch(()=>{})};
   r.start(1000);
+  push();
 }
 function stopRec(){
   if(!rec)return;
-  const r=rec;rec=null;$('recdot').classList.add('hidden');
+  const r=rec;rec=null;recKind=null;
   try{if(r.state!=='inactive')r.stop()}catch(e){}
+  push();
 }
 ensureFolder(false);
 
-/* ---------- viewer ---------- */
-let vpeer=null,vcode=null,vfull=null,vturn=null,timer=null,watch=null;
+/* =============== MÓVIL (ver y controlar) =============== */
+let vpeer=null,vconn=null,vcode=null,vfull=null,vturn=null,timer=null,watch=null,vst=null;
 function vstatus(t){$('vstatus').textContent=t}
 function vmsg(t){$('vmsg').style.display=t?'grid':'none';$('vmsg').textContent=t||''}
+bindCtl('v',()=>vst||{},p=>{if(vconn?.open)vconn.send({t:'set',p})});
+function stage(){
+  if(!vst)return;
+  if(!vst.camOn)vmsg('Cámara apagada. Puedes encenderla con «Encender cámara».');
+  else if(!$('vv').srcObject)vmsg(vst.on?'Recibiendo vídeo…':(vst.info||'Encendiendo la cámara…'));
+  else vmsg('');
+  vstatus(vst.camOn&&$('vv').srcObject?(vst.sound?'En directo.':'En directo, sin sonido (activa «Enviar sonido al móvil» para oír).'):'Conectado con el ordenador.');
+}
 function startView(full){
   stopView();vfull=full;const [code,t]=full.split('~');vcode=code.replace(/[^a-z0-9]/g,'');vturn=t?dec(t):null;$('askcode').classList.add('hidden');
   if(typeof Peer==='undefined'){vmsg('No se pudo cargar la conexión. Revisa internet y recarga.');return}
   vmsg('Paso 1 de 3: conectando con el servidor…');
   const p=vpeer=new Peer(cfg(vturn));
-  watch=setTimeout(()=>{if(vpeer===p&&!$('vv').srcObject)stuck()},30000);
+  watch=setTimeout(()=>{if(vpeer===p&&!vconn?.open)stuck()},30000);
   p.on('open',()=>{vmsg('Paso 2 de 3: buscando la cámara…');dial(p)});
   p.on('call',call=>{
     call.answer();
-    vmsg('Paso 3 de 3: recibiendo vídeo…');
-    call.on('stream',s=>{clearTimeout(watch);$('vv').srcObject=s;vmsg('');vstatus('En directo.');$('vv').play().catch(()=>{});meter(call)});
-    call.on('close',()=>retry('La cámara se ha desconectado. Reintentando…'));
-    const pc=call.peerConnection;
-    if(pc)pc.addEventListener('iceconnectionstatechange',()=>{const st=pc.iceConnectionState;if(st==='failed')retry('No se pudo abrir la conexión. Reintentando…');else if(st==='disconnected')setTimeout(()=>{if(pc.iceConnectionState==='disconnected')retry('Se ha cortado la conexión. Reintentando…')},5000)});
+    call.on('stream',s=>{$('vv').srcObject=s;$('vv').play().catch(()=>{});stage();meter(call)});
+    call.on('close',()=>{if(vpeer===p){$('vv').srcObject=null;stage()}});
   });
   p.on('error',e=>{
-    if(e.type==='peer-unavailable')retry('La cámara no está emitiendo. En el ordenador, abre iation y pulsa «Empezar a emitir». Reintentando…');
+    if(e.type==='peer-unavailable')retry('El ordenador no está activo. En el ordenador, abre iation y pulsa «Activar iation en este ordenador». Reintentando…');
     else retry('Problema de conexión ('+e.type+'). Reintentando…');
   });
   p.on('disconnected',()=>{setTimeout(()=>{if(vpeer===p&&!p.destroyed)p.reconnect()},3000)});
 }
 function dial(p){
-  const conn=p.connect(PREFIX+vcode,{reliable:true});
+  const conn=vconn=p.connect(PREFIX+vcode,{reliable:true});
   const pc=conn.peerConnection;
   if(pc)pc.addEventListener('iceconnectionstatechange',()=>{
     const st=pc.iceConnectionState;
     if(st==='checking')vmsg('Paso 3 de 3: cámara encontrada, abriendo conexión…');
     if(st==='failed')retry(vturn?'La red no deja conectar con la cámara. Reintentando…':'La red no deja conectar. Activa la retransmisión en el ordenador (sección «Si no conecta fuera de casa»). Reintentando…');
   });
-  conn.on('close',()=>retry('La cámara se ha desconectado. Reintentando…'));
+  conn.on('open',()=>{clearTimeout(watch);$('vpanel').classList.remove('hidden');conn.send({t:'watch',on:true});vstatus('Conectado con el ordenador.')});
+  conn.on('data',m=>{if(m&&m.t==='state'){vst=m;renderCtl('v',m,true);stage()}});
+  conn.on('close',()=>retry('Se ha perdido la conexión con el ordenador. Reintentando…'));
 }
-/* Consumo de la retransmisión (estimado en este móvil) */
+/* consumo de la retransmisión (estimado en este móvil) */
 const monthKey=()=>{const d=new Date();return 'iation-relay-'+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
 const mb=b=>b>=1e9?(b/1e9).toFixed(2)+' GB':Math.round(b/1e6)+' MB';
 function showUsage(relay){
@@ -410,7 +564,7 @@ function meter(call){
   },5000);
 }
 showUsage();
-/* Ahorro: al minimizar, bloquear el móvil o cambiar de app, cortar el directo; al volver, reconectar */
+/* ahorro: al minimizar, bloquear el móvil o cambiar de app, cortar el directo; al volver, reconectar */
 let hideT=null,paused=null;
 document.addEventListener('visibilitychange',()=>{
   if($('view').classList.contains('hidden'))return;
@@ -422,19 +576,16 @@ document.addEventListener('visibilitychange',()=>{
     if(paused){const c=paused;paused=null;startView(c)}
   }
 });
-function stuck(){
-  vstatus('Lleva demasiado tiempo. '+$('vmsg').textContent.replace('…','.'));
-  retry('Reintentando…');
-}
+function stuck(){vstatus('Lleva demasiado tiempo. '+$('vmsg').textContent.replace('…','.'));retry('Reintentando…')}
 function retry(text){
   if(!vcode||timer)return;
   clearTimeout(watch);
   vmsg(text);
   timer=setTimeout(()=>{timer=null;if(vfull)startView(vfull)},5000);
 }
-function stopView(){clearInterval(mtick);clearTimeout(timer);clearTimeout(watch);timer=null;vcode=null;vfull=null;if(vpeer){vpeer.destroy();vpeer=null}$('vv').srcObject=null}
+function stopView(){clearInterval(mtick);clearTimeout(timer);clearTimeout(watch);timer=null;vcode=null;vfull=null;vst=null;vconn=null;if(vpeer){vpeer.destroy();vpeer=null}$('vv').srcObject=null;$('vpanel').classList.add('hidden')}
 $('retry').onclick=()=>{const c=vfull||store.get('iation-view');if(c)startView(c)};
-$('sound').onclick=()=>{const v=$('vv');v.muted=!v.muted;v.play().catch(()=>{});$('sound').textContent=v.muted?'Activar sonido':'Silenciar'};
+$('sound').onclick=()=>{const v=$('vv');v.muted=!v.muted;v.play().catch(()=>{});$('sound').textContent=v.muted?'Escuchar':'Silenciar'};
 $('full').onclick=()=>{const s=$('vv').parentElement;(s.requestFullscreen||s.webkitRequestFullscreen||(()=>$('vv').webkitEnterFullscreen?.())).call(s)};
 $('snap').onclick=()=>{
   const v=$('vv');if(!v.videoWidth)return;
@@ -443,6 +594,7 @@ $('snap').onclick=()=>{
   const i=document.createElement('img');i.src=a.href;i.alt='Foto';a.appendChild(i);$('shots').prepend(a);
 };
 
+push();
 route();
 }
 </script>
