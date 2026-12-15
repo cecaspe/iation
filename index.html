@@ -410,6 +410,18 @@ function meter(call){
   },5000);
 }
 showUsage();
+/* Ahorro: al minimizar, bloquear el móvil o cambiar de app, cortar el directo; al volver, reconectar */
+let hideT=null,paused=null;
+document.addEventListener('visibilitychange',()=>{
+  if($('view').classList.contains('hidden'))return;
+  if(document.visibilityState==='hidden'){
+    clearTimeout(hideT);
+    hideT=setTimeout(()=>{if(vfull){paused=vfull;stopView();vmsg('En pausa para no gastar datos. Se reconecta al volver.');vstatus('')}},10000);
+  }else{
+    clearTimeout(hideT);
+    if(paused){const c=paused;paused=null;startView(c)}
+  }
+});
 function stuck(){
   vstatus('Lleva demasiado tiempo. '+$('vmsg').textContent.replace('…','.'));
   retry('Reintentando…');
