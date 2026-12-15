@@ -245,7 +245,6 @@ if(store.get('iation-settings')===null){if(store.get('iation-rec')==='1')S.motio
 let armed=false,stream=null,peer=null,wake=null,camErr='',devices=[];
 const V=new Map(); // móviles conectados: id -> {conn, call, watch}
 const saveS=()=>store.set('iation-settings',JSON.stringify(S));
-const needAudio=s=>s.sound||s.audio;
 function clean(p){
   const o={};
   for(const k of ['camOn','sound','motion','audio'])if(k in p)o[k]=!!p[k];
@@ -258,7 +257,7 @@ async function setS(patch,local){
   patch=clean(patch);
   const old={...S};Object.assign(S,patch);saveS();
   if(armed){
-    if(old.camOn!==S.camOn||(S.camOn&&(old.dev!==S.dev||needAudio(old)!==needAudio(S)))){if(S.camOn)await startStream();else stopStream()}
+    if(old.camOn!==S.camOn||(S.camOn&&old.dev!==S.dev)){if(S.camOn)await startStream();else stopStream()}
     else if(old.sound!==S.sound)recallAll();
     if(recMode==='auto'&&!S.motion&&recKind==='video')stopRec();
     if(recMode==='auto'&&!S.audio&&recKind==='audio')stopRec();
@@ -311,8 +310,9 @@ async function startStream(){
   if(!navigator.mediaDevices?.getUserMedia){camErr='Este navegador no permite usar la cámara.';return push()}
   const vc=S.dev?{deviceId:{exact:S.dev},width:{ideal:1920},height:{ideal:1080}}:{width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}};
   try{
-    try{stream=await navigator.mediaDevices.getUserMedia({video:vc,audio:needAudio(S)})}
-    catch(e){if(needAudio(S)&&e.name==='NotFoundError')stream=await navigator.mediaDevices.getUserMedia({video:vc,audio:false});else throw e} // sin micrófono: solo vídeo
+    /* el micrófono va siempre: los vídeos se graban con sonido; «Enviar sonido» solo decide si se oye en el móvil */
+    try{stream=await navigator.mediaDevices.getUserMedia({video:vc,audio:true})}
+    catch(e){if(e.name==='NotFoundError')stream=await navigator.mediaDevices.getUserMedia({video:vc,audio:false});else throw e} // sin micrófono: solo vídeo
   }catch(e){
     stream=null;camErr='No se pudo usar la cámara: '+(e.name==='NotAllowedError'?'permiso denegado (haz clic en la página del ordenador y vuelve a intentarlo).':e.name==='NotFoundError'||e.name==='OverconstrainedError'?'no se encuentra esa cámara.':e.message);
     return push();
