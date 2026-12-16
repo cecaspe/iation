@@ -113,7 +113,7 @@ button:disabled,select:disabled,input:disabled{opacity:.5;cursor:default}
       </div>
       <div id="fstep" class="hidden">
         <p id="fname"></p>
-        <div class="bar"><button type="button" id="fchange" class="main">Cambiar carpeta</button><button type="button" class="pclose">Cerrar</button></div>
+        <div class="bar"><button type="button" id="fperm" class="main hidden">Dar permiso a la carpeta</button><button type="button" id="fchange" class="main">Cambiar carpeta</button><button type="button" class="pclose">Cerrar</button></div>
       </div>
     </form>
   </dialog>
@@ -422,7 +422,10 @@ function saver(call){
 /* carpeta */
 const idb=(mode,fn)=>new Promise((ok,ko)=>{try{const r=indexedDB.open('iation',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>{const tx=r.result.transaction('kv',mode);const q=fn(tx.objectStore('kv'));tx.oncomplete=()=>ok(q&&q.result);tx.onerror=()=>ko(tx.error)};r.onerror=()=>ko(r.error)}catch(e){ko(e)}});
 let dir=null,dirOk=false;
-function showFolder(){$('fname').textContent=!dir?'Ninguna carpeta elegida.':'Carpeta: '+dir.name+(dirOk?'':' (sin permiso: pulsa «Cambiar carpeta» y elígela de nuevo)')}
+function showFolder(){
+  $('fname').textContent=!dir?'Ninguna carpeta elegida.':'Carpeta: '+dir.name+(dirOk?'':' — sin permiso. Pulsa «Dar permiso a la carpeta» y, si Chrome lo ofrece, elige «Permitir en cada visita».');
+  const need=!!dir&&!dirOk;$('fperm').classList.toggle('hidden',!need);$('fchange').classList.toggle('main',!need);
+}
 async function pickFolder(){
   if(!window.showDirectoryPicker){push();return}
   try{dir=await showDirectoryPicker({id:'iation',mode:'readwrite'});dirOk=true;await idb('readwrite',st=>st.put(dir,'dir'))}
@@ -448,6 +451,7 @@ $('pind').addEventListener('close',()=>{$('qstep').classList.add('hidden');$('fs
 $('pincancel').onclick=()=>$('pind').close();
 for(const b of document.querySelectorAll('.pclose'))b.onclick=()=>$('pind').close();
 $('fchange').onclick=async()=>{await pickFolder();showFolder()};
+$('fperm').onclick=async()=>{await ensureFolder(true);showFolder()};
 async function ensureFolder(ask){
   if(!dir){try{dir=await idb('readonly',st=>st.get('dir'))}catch(e){}}
   if(dir){
